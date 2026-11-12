@@ -104,7 +104,7 @@ class StoreShots {
     private fun Session(form: Form, strings: Strings, typing: Boolean = false) = SessionContent(
         SessionState.Streaming(StreamInfo(form.width, form.height, form.width, form.height, 2000, 60, null, true, "HEADLESS-2")),
         "val@workstation", strings,
-        onSize = { _, _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
+        onSize = { _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
         keyboardOpen = typing,
         turns = !form.wide,
         tabs = {

@@ -3,7 +3,6 @@ package io.github.c4software.gliff.domain.session
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GeometryTest {
@@ -91,6 +90,32 @@ class GeometryTest {
     }
 
     @Test
+    fun aMagnifiedPictureFollowsThePointer() {
+        val fitted = Box(0, 100, 1000, 500)
+        val twice = Magnifier(2f)
+        // The pointer's place in the picture comes to the middle of the area.
+        val box = twice.following(fitted, 1000, 700, 0.3f, 0.6f).place(fitted, 1000, 700)
+        assertEquals(500f, box.x + 0.3f * box.width, 1f)
+        assertEquals(350f, box.y + 0.6f * box.height, 1f)
+        // Near a corner the picture stops at its own edges.
+        val corner = twice.following(fitted, 1000, 700, 0f, 0f).place(fitted, 1000, 700)
+        assertEquals(0 to 0, corner.x to corner.y)
+        val last = twice.following(fitted, 1000, 700, 0.5f, 1f).place(fitted, 1000, 700)
+        assertEquals(700, last.y + last.height)
+        // Under a keyboard the middle is that of what still shows, and the last line comes up above it.
+        val typing = twice.following(fitted, 1000, 700, 0.5f, 0.5f, covered = 300).place(fitted, 1000, 700, 300)
+        assertEquals(200f, typing.y + 0.5f * typing.height, 1f)
+        val lifted = twice.following(fitted, 1000, 700, 0.5f, 1f, covered = 300).place(fitted, 1000, 700, 300)
+        assertEquals(400, lifted.y + lifted.height)
+        // The keyboard gone, the picture is back over the whole area.
+        val back = twice.following(fitted, 1000, 700, 0.5f, 1f, covered = 300).place(fitted, 1000, 700)
+        assertEquals(700, back.y + back.height)
+        // Not magnified, nothing moves.
+        assertEquals(Magnifier(), Magnifier().following(fitted, 1000, 700, 0.9f, 0.9f, covered = 300))
+        assertEquals(fitted, Magnifier().place(fitted, 1000, 700, 300))
+    }
+
+    @Test
     fun aMagnifiedPictureKeepsWhatIsUnderTheFingers() {
         val fitted = Box(0, 100, 1000, 500)
         assertEquals(fitted, Magnifier().place(fitted, 1000, 700))
@@ -112,32 +137,6 @@ class GeometryTest {
         // A smaller area (the keyboard came up) pulls the picture back over it.
         val squeezed = far.let { twice.moved(fitted, 1000, 700, 1f, 5000f, 5000f, 500f, 350f) }.place(Box(0, 0, 600, 300), 600, 300)
         assertTrue(squeezed.x <= 0 && squeezed.x + squeezed.width >= 600, "$squeezed")
-    }
-
-    @Test
-    fun theKeyboardShrinksTheRemoteScale() {
-        assertEquals(1f, keyboardZoom(1080, 2238, 1080, 2238))
-        // Under half the height left, drawn that much smaller: as many lines as before.
-        assertEquals(0.467f, keyboardZoom(1080, 1046, 1080, 2238), 0.001f)
-        assertEquals(0.4f, keyboardZoom(1080, 300, 1080, 2238))
-        // Lying down without a keyboard, upright with one: the width is what has to fit.
-        assertEquals(0.483f, keyboardZoom(1080, 1046, 2238, 1080), 0.001f)
-        assertEquals(1f, keyboardZoom(2238, 2500, 1080, 2238))
-        assertEquals(1f, keyboardZoom(1080, 1046, 0, 0))
-    }
-
-    @Test
-    fun theAreaIsReportedAtTheDensityShrunkUnderTheKeyboard() {
-        assertEquals(2.625f, areaScale(2.625f, 1f, keyboardZoom = true, forced = false))
-        assertEquals(1.3125f, areaScale(2.625f, 0.5f, keyboardZoom = true, forced = false))
-        // The option off, the keyboard changes nothing of the scale.
-        assertEquals(2.625f, areaScale(2.625f, 0.5f, keyboardZoom = false, forced = false))
-    }
-
-    @Test
-    fun anImposedResolutionIsNotReportedUnderTheKeyboard() {
-        assertNull(areaScale(2.625f, 0.5f, keyboardZoom = true, forced = true))
-        assertEquals(2.625f, areaScale(2.625f, 1f, keyboardZoom = true, forced = true))
     }
 
     @Test

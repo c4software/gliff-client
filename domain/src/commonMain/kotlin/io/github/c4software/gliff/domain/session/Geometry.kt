@@ -128,9 +128,12 @@ private tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
  * it: `zoom` times its fitted size, moved by `panX, panY` pixels from centred.
  */
 data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float = 0f) {
-    /** Where the fitted picture `fitted` goes in a `width x height` area. */
-    fun place(fitted: Box, width: Int, height: Int): Box {
-        val held = hold(fitted, width, height)
+    /**
+     * Where the fitted picture `fitted` goes in a `width x height` area, the
+     * on-screen keyboard over its last `covered` pixels of height.
+     */
+    fun place(fitted: Box, width: Int, height: Int, covered: Int = 0): Box {
+        val held = hold(fitted, width, height, covered)
         val w = (fitted.width * held.zoom).roundToInt()
         val h = (fitted.height * held.zoom).roundToInt()
         return Box(
@@ -145,9 +148,19 @@ data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float
      * `cx, cy` between them, which itself moved by `dx, dy`. What was under
      * the fingers stays under them.
      */
-    fun moved(fitted: Box, width: Int, height: Int, factor: Float, dx: Float, dy: Float, cx: Float, cy: Float): Magnifier {
+    fun moved(
+        fitted: Box,
+        width: Int,
+        height: Int,
+        factor: Float,
+        dx: Float,
+        dy: Float,
+        cx: Float,
+        cy: Float,
+        covered: Int = 0,
+    ): Magnifier {
         if (fitted.width <= 0 || fitted.height <= 0) return this
-        val now = hold(fitted, width, height)
+        val now = hold(fitted, width, height, covered)
         val next = (now.zoom * factor).coerceIn(1f, MAX_ZOOM)
         // The picture's corner, before and after: the point under the fingers keeps its place in the picture.
         val left = fitted.x + fitted.width * (1 - now.zoom) / 2 + now.panX
@@ -158,49 +171,47 @@ data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float
             next,
             newLeft - (fitted.x + fitted.width * (1 - next) / 2),
             newTop - (fitted.y + fitted.height * (1 - next) / 2),
-        ).hold(fitted, width, height)
+        ).hold(fitted, width, height, covered)
     }
 
-    /** Keep the picture over the area: no pan past its edges, none at all when it fits. */
-    private fun hold(fitted: Box, width: Int, height: Int): Magnifier {
+    /**
+     * A magnified picture moved so that the point at `px, py` of it (each a
+     * fraction, where the pointer is) sits in the middle of what shows of
+     * the area, as far as the picture's edges allow. One that is not
+     * magnified stays where it is.
+     */
+    fun following(fitted: Box, width: Int, height: Int, px: Float, py: Float, covered: Int = 0): Magnifier {
+        if (zoom <= 1f || fitted.width <= 0 || fitted.height <= 0) return this
+        val z = zoom.coerceAtMost(MAX_ZOOM)
+        val w = fitted.width * z
+        val h = fitted.height * z
+        return Magnifier(
+            z,
+            width / 2f - px * w - (fitted.x + (fitted.width - w) / 2),
+            (height - covered) / 2f - py * h - (fitted.y + (fitted.height - h) / 2),
+        ).hold(fitted, width, height, covered)
+    }
+
+    /**
+     * Keep the picture over the area: no pan past its edges, none at all when
+     * it fits. Magnified, it may also come up from under the keyboard, until
+     * its last line is right above it.
+     */
+    private fun hold(fitted: Box, width: Int, height: Int, covered: Int = 0): Magnifier {
         val z = zoom.coerceIn(1f, MAX_ZOOM)
         val slackX = maxOf(fitted.width * z - width, 0f) / 2
         val slackY = maxOf(fitted.height * z - height, 0f) / 2
+        // How far under the edge of what shows the picture's last line is, centred.
+        val under = fitted.y + fitted.height * (1 + z) / 2 - (height - covered)
+        val up = if (z > 1f && covered > 0) maxOf(slackY, under) else slackY
         return Magnifier(
             z,
             if (slackX > 0) panX.coerceIn(-slackX, slackX) else 0f,
-            if (slackY > 0) panY.coerceIn(-slackY, slackY) else 0f,
+            if (up > 0 || slackY > 0) panY.coerceIn(-up, slackY) else 0f,
         )
     }
 
     companion object {
         const val MAX_ZOOM = 4f
     }
-}
-
-/**
- * How much smaller the remote draws while the keyboard is up: small enough
- * that the area left (`width x height`) shows no less of the remote, in width
- * or in height, than the whole window (`wholeWidth x wholeHeight`) did. A
- * terminal keeps its lines and its columns, whether the keyboard took half
- * the height or the window stood up to make room.
- */
-fun keyboardZoom(width: Int, height: Int, wholeWidth: Int, wholeHeight: Int): Float {
-    if (wholeWidth <= 0 || wholeHeight <= 0 || width <= 0 || height <= 0) return 1f
-    val fit = minOf(width.toFloat() / wholeWidth, height.toFloat() / wholeHeight)
-    return fit.coerceIn(MIN_KEYBOARD_ZOOM, 1f)
-}
-
-private const val MIN_KEYBOARD_ZOOM = 0.4f
-
-/**
- * The display scale the remote is asked for, for a video area at `density`
- * shrunk by `zoom` under the keyboard; null when the area is not to be
- * reported at all. An imposed resolution stays as it is under the keyboard,
- * and laid as the whole window was.
- */
-fun areaScale(density: Float, zoom: Float, keyboardZoom: Boolean, forced: Boolean): Float? = when {
-    forced && zoom < 1f -> null
-    keyboardZoom -> density * zoom
-    else -> density
 }

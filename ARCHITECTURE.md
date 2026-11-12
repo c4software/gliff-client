@@ -81,7 +81,7 @@ too, for the two types it shares with the rest (`Viewport`, `HostKeyInfo`).
 
 > **There is no use case class**, as in FreshRSS-Discover: a use case that
 > merely relayed a call would be structure for later. The decisions live in
-> `:domain` as pure functions and plain classes — `remoteMode`, `areaScale`,
+> `:domain` as pure functions and plain classes — `remoteMode`,
 > `Machine.edited`, `Trackpad`, `ClipboardSync` — called by whoever needs them.
 
 ### 2.1 The session engine is data, not domain

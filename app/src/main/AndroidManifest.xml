@@ -37,7 +37,8 @@
             keyboard being plugged in; without it each of those would recreate
             the activity. One instance, over the list in the list's task (one
             window on a desktop): each machine opened is a tab in it. adjustResize reports the on-screen keyboard as an inset, which the
-            screen uses to keep the picture above it.
+            screen uses to keep its strip of keys above it; the picture stays
+            as it is underneath.
         -->
         <activity
             android:name=".SessionActivity"

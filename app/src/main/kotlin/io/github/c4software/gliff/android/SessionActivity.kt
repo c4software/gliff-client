@@ -274,9 +274,8 @@ class SessionActivity : ComponentActivity(), KoinComponent {
 
     /**
      * A phone holds the remote screen upright until its button lays it down,
-     * and stands it back up for the keyboard, which would cover most of a
-     * lying screen. A free-form or split window, and a tablet or a desktop
-     * display, keep the shape the user gave them.
+     * and keeps it lying under the keyboard. A free-form or split window, and
+     * a tablet or a desktop display, keep the shape the user gave them.
      */
     private fun applyOrientation() {
         turns = !isInMultiWindowMode &&

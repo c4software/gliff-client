@@ -33,7 +33,6 @@ class StoredSettingsRepository(private val store: KeyValueStore) : SettingsRepos
 internal data class SettingsRecord(
     val forcedWidth: Int = 0,
     val forcedHeight: Int = 0,
-    val keyboardZoom: Boolean = true,
     val directTouch: Boolean = true,
     val clipboard: Boolean = true,
     val keepAwake: Boolean = true,
@@ -44,13 +43,13 @@ internal data class SettingsRecord(
     val desktopFullScreen: Boolean = false,
 ) {
     constructor(settings: Settings) : this(
-        settings.forcedWidth, settings.forcedHeight, settings.keyboardZoom, settings.directTouch, settings.clipboard,
+        settings.forcedWidth, settings.forcedHeight, settings.directTouch, settings.clipboard,
         settings.keepAwake, settings.httpMirror, settings.mirrorControl, settings.mirrorDark, settings.mirrorToken,
         settings.desktopFullScreen,
     )
 
     fun toSettings() = Settings(
-        forcedWidth, forcedHeight, keyboardZoom, directTouch, clipboard,
+        forcedWidth, forcedHeight, directTouch, clipboard,
         keepAwake, httpMirror, mirrorControl, mirrorDark, mirrorToken,
         desktopFullScreen,
     )

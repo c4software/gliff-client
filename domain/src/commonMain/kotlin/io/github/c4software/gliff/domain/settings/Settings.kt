@@ -8,8 +8,6 @@ data class Settings(
     /** The resolution imposed on the remote, long side first; 0 follows the window. */
     val forcedWidth: Int = 0,
     val forcedHeight: Int = 0,
-    /** Draw the remote smaller while the keyboard is up, so it shows as much as without. */
-    val keyboardZoom: Boolean = true,
     /** A tap clicks where it lands; off, the screen starts as a trackpad. */
     val directTouch: Boolean = true,
     /** Share the text clipboard with the remote, both ways. */

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -78,7 +79,6 @@ import io.github.c4software.gliff.domain.session.Magnifier
 import io.github.c4software.gliff.domain.session.SessionState
 import io.github.c4software.gliff.domain.session.StreamInfo
 import io.github.c4software.gliff.domain.session.fit
-import io.github.c4software.gliff.domain.session.keyboardZoom
 import io.github.c4software.gliff.presentation.theme.Strings
 import io.github.c4software.gliff.presentation.theme.failure
 import io.github.c4software.gliff.presentation.theme.rememberStrings
@@ -150,7 +150,7 @@ fun SessionRoute(
         state = ui.state,
         address = ui.address,
         strings = strings,
-        onSize = { w, h, zoom -> viewModel.onArea(w, h, density, zoom) },
+        onSize = { w, h -> viewModel.onArea(w, h, density) },
         onMagnified = viewModel::onMagnified,
         onAcceptHostKey = viewModel::acceptHostKey,
         onRetry = viewModel::retry,
@@ -174,12 +174,8 @@ fun SessionContent(
     state: SessionState,
     address: String,
     strings: Strings,
-    /**
-     * The video area in pixels. `zoom` (at most 1) shrinks the remote's
-     * display scale while the keyboard takes part of the window, so that it
-     * keeps showing as much as the whole window did.
-     */
-    onSize: (width: Int, height: Int, zoom: Float) -> Unit,
+    /** The video area in pixels; the on-screen keyboard comes over it and leaves it as it is. */
+    onSize: (width: Int, height: Int) -> Unit,
     /** How many times larger the picture is pinched, once the fingers have been still for a moment. */
     onMagnified: (zoom: Float) -> Unit = {},
     onAcceptHostKey: () -> Unit,
@@ -215,8 +211,6 @@ fun SessionContent(
     // A tap clicks where it lands; off, the screen is a trackpad instead.
     var direct by rememberSaveable(directTouch) { mutableStateOf(directTouch) }
     trackpad.direct = direct
-    // The video area with the keyboard away: what the remote is sized for.
-    var whole by remember { mutableStateOf(IntSize.Zero) }
     var typing by remember { mutableStateOf(keyboardOpen) }
     // Ctrl, Alt, Super: armed by a tap, spent on the next key.
     var held by remember { mutableStateOf(emptySet<Int>()) }
@@ -239,8 +233,21 @@ fun SessionContent(
     // Pinched larger on this screen only; the remote keeps its size.
     var magnifier by remember { mutableStateOf(Magnifier()) }
     val fitted = stream?.let { fit(it.viewWidth, it.viewHeight, area.width, area.height) }
-    val picture = fitted?.let { magnifier.place(it, area.width, area.height) }
+    // How much of the area's height the on-screen keyboard and its strip of keys are over.
+    var keyboardHeight by remember { mutableStateOf(0) }
+    val covered = rememberUpdatedState(if (live && typing) keyboardHeight else 0)
+    val picture = fitted?.let { magnifier.place(it, area.width, area.height, covered.value) }
     val placed = rememberUpdatedState(fitted to area)
+    // On a trackpad a magnified picture follows the pointer, which stays in
+    // the middle of what shows, as far as the picture's edges allow.
+    val follow = {
+        val (box, size) = placed.value
+        if (!direct && box != null) {
+            magnifier = magnifier.following(box, size.width, size.height, pointer.x, pointer.y, covered.value)
+        }
+    }
+    // The keyboard came up or went: the pointer is not left under it.
+    LaunchedEffect(covered.value) { follow() }
     val magnifiedNow = rememberUpdatedState(onMagnified)
     LaunchedEffect(magnifier.zoom) {
         delay(MAGNIFIED_SETTLE_MS)
@@ -249,7 +256,7 @@ fun SessionContent(
     trackpad.magnified = magnifier.zoom > 1f
     trackpad.onMagnify = { factor, dx, dy, cx, cy ->
         val (box, size) = placed.value
-        if (box != null) magnifier = magnifier.moved(box, size.width, size.height, factor, dx, dy, cx, cy)
+        if (box != null) magnifier = magnifier.moved(box, size.width, size.height, factor, dx, dy, cx, cy, covered.value)
     }
     stream?.let { s ->
         if (picture != null) {
@@ -268,10 +275,9 @@ fun SessionContent(
         }
     }
     if (!live && typing) typing = false
-    // Upright unless asked otherwise, and always for the keyboard, which
-    // would cover most of a screen lying down.
+    // Upright unless asked otherwise; the keyboard leaves the screen as it lies.
     var lyingDown by rememberSaveable { mutableStateOf(false) }
-    val landscape = turns && lyingDown && !typing
+    val landscape = turns && lyingDown
     val landscapeChanged = rememberUpdatedState(onLandscape)
     LaunchedEffect(landscape) { landscapeChanged.value(landscape) }
 
@@ -279,9 +285,10 @@ fun SessionContent(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            // Clear of the system bars, the cutout, a desktop window's caption
-            // bar and the on-screen keyboard: the picture sits above it.
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            // Clear of the system bars, the cutout and a desktop window's
+            // caption bar. Not of the on-screen keyboard, which comes over
+            // the picture and leaves it as it is.
+            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)),
     ) {
         Column(Modifier.fillMaxSize()) {
             tabs()
@@ -295,8 +302,7 @@ fun SessionContent(
                         area = it
                         // Mid-turn: this is not the shape the window is heading for.
                         if (turns && landscape != (it.width > it.height)) return@onSizeChanged
-                        if (!typing && !imeUp) whole = it
-                        onSize(it.width, it.height, keyboardZoom(it.width, it.height, whole.width, whole.height))
+                        onSize(it.width, it.height)
                     },
             ) {
                 video(Modifier.matchParentSize(), picture)
@@ -319,7 +325,9 @@ fun SessionContent(
                                         if (trackpad.longPress()) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         continue
                                     }
+                                    var fingers = false
                                     for (change in event.changes) {
+                                        if (change.type != PointerType.Mouse) fingers = true
                                         if (change.type == PointerType.Mouse) {
                                             trackpad.mouseMove(change.position.x, change.position.y)
                                             if (event.type == PointerEventType.Scroll) {
@@ -343,7 +351,11 @@ fun SessionContent(
                                         }
                                         change.consume()
                                     }
-                                    pointer = Offset(trackpad.x.toFloat(), trackpad.y.toFloat())
+                                    val now = Offset(trackpad.x.toFloat(), trackpad.y.toFloat())
+                                    // A finger moved the pointer; two of them moving the picture leave it where they put it.
+                                    val travelled = fingers && now != pointer
+                                    pointer = now
+                                    if (travelled) follow()
                                 }
                             }
                         }
@@ -406,7 +418,15 @@ fun SessionContent(
             is SessionState.HostKeyPrompt -> HostKeyDialog(state, address, strings, onAcceptHostKey, onBack)
         }
             }
-            if (live && typing) {
+        }
+        if (live && typing) {
+            // Over the picture too, right above the keyboard.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { keyboardHeight = it.height }
+                    .windowInsetsPadding(WindowInsets.ime),
+            ) {
                 KeyBar(held, onHold = { held = if (it in held) held - it else held + it }, onKey = sink::key) { typing = false }
             }
         }

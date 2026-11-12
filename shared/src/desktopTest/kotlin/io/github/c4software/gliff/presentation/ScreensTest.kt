@@ -61,7 +61,7 @@ class ScreensTest {
 
     @Composable
     private fun Session(state: SessionState, strings: Strings = French, typing: Boolean = false) = SessionContent(
-        state, "val@atelier", strings, onSize = { _, _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
+        state, "val@atelier", strings, onSize = { _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
         keyboardOpen = typing,
         turns = true,
     ) { modifier, picture -> Box(modifier.placedAt(picture).background(Color(0xFF2B4A7A))) }
@@ -76,7 +76,7 @@ class ScreensTest {
             GliffTheme {
                 SessionContent(
                     SessionState.Streaming(stream(820, 1700)), "val@atelier", French,
-                    onSize = { _, _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
+                    onSize = { _, _ -> }, onAcceptHostKey = {}, onRetry = {}, onBack = {},
                     send = { sent.add(it) },
                 ) { modifier, picture -> Box(modifier.placedAt(picture).background(Color(0xFF2B4A7A))) }
             }

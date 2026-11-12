@@ -61,8 +61,6 @@ interface Strings {
     val width: String
     val height: String
     val resolutionExplain: String
-    val keyboardZoom: String
-    val keyboardZoomExplain: String
     val directTouch: String
     val directTouchExplain: String
     val httpMirror: String
@@ -142,8 +140,6 @@ object English : Strings {
     override val height = "Height"
     override val resolutionExplain =
         "Auto follows the window. A fixed resolution larger than the screen shows more, fitted in it."
-    override val keyboardZoom = "Show as much with the keyboard"
-    override val keyboardZoomExplain = "Draws the remote smaller while the keyboard is up, instead of cutting the screen."
     override val directTouch = "Tap where you click"
     override val directTouchExplain = "Off: the screen works as a trackpad. A button in the session switches at any time."
     override val httpMirror = "Web mirror"
@@ -225,8 +221,6 @@ object French : Strings {
     override val height = "Hauteur"
     override val resolutionExplain =
         "Auto suit la fenêtre. Une résolution fixe plus grande que l'écran en montre plus, ajustée dedans."
-    override val keyboardZoom = "En montrer autant avec le clavier"
-    override val keyboardZoomExplain = "Dessine le bureau plus petit quand le clavier est ouvert, au lieu de couper l'écran."
     override val directTouch = "Cliquer là où l'on touche"
     override val directTouchExplain = "Désactivé : l'écran sert de pavé tactile. Un bouton de la session permet de changer à tout moment."
     override val httpMirror = "Miroir web"

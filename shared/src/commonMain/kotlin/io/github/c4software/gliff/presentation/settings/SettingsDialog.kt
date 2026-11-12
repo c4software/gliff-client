@@ -57,9 +57,6 @@ fun SettingsDialog(
                         onChange(settings.copy(forcedWidth = width, forcedHeight = height))
                     }
                 }
-                Toggle(strings.keyboardZoom, strings.keyboardZoomExplain, settings.keyboardZoom) {
-                    onChange(settings.copy(keyboardZoom = it))
-                }
                 Toggle(strings.directTouch, strings.directTouchExplain, settings.directTouch) {
                     onChange(settings.copy(directTouch = it))
                 }

@@ -43,12 +43,13 @@ What the client does:
 - **Windows**: resizable windows, one per machine in desktop mode (Android)
   or on an iPad.
 - **Pointer**: touch as direct touch or as a trackpad, pinch to zoom and
-  two-finger pan on the client side, physical mouse.
+  two-finger pan on the client side (as a trackpad, a zoomed picture follows
+  the pointer), physical mouse.
 - **Keyboard**: on-screen keyboard with a row of extra keys, and physical
   keyboards. Typing uses the remote's own keyboard layout, read over ssh with
   `hyprctl` and `xkbcli`.
 - **Clipboard**: text shared both ways.
-- **Options**: resolution (the window's, a usual one or any other, for all machines or for one), keyboard zoom, touch mode, shared clipboard,
+- **Options**: resolution (the window's, a usual one or any other, for all machines or for one), touch mode, shared clipboard,
   keep screen on.
 - **Web mirror** (Android only): an HTTP server on port 8765 that shows the
   session in a browser as fragmented MP4 through Media Source, optionally

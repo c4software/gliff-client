@@ -68,14 +68,12 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun theAreaReachesTheRemoteShrunkUnderTheKeyboard() {
+    fun theAreaReachesTheRemoteAtItsDensity() {
         val viewModel = SessionViewModel(machine.id, sessions, settings, mirror)
-        viewModel.onArea(1000, 800, density = 2.5f, zoom = 1f)
+        viewModel.onArea(1000, 800, density = 2.5f)
         val p = peer()
         p.handshake(config())
         assertEquals(ClientMsg.Resize(1000, 800, 2.5f), p.expect())
-        viewModel.onArea(1000, 800, density = 2.5f, zoom = 0.5f)
-        assertEquals(ClientMsg.Resize(1000, 800, 1.25f), p.expect())
     }
 
     @Test

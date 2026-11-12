@@ -7,7 +7,6 @@ import io.github.c4software.gliff.data.session.Sessions
 import io.github.c4software.gliff.data.video.VideoDecoder
 import io.github.c4software.gliff.domain.input.KeyLayout
 import io.github.c4software.gliff.domain.session.SessionState
-import io.github.c4software.gliff.domain.session.areaScale
 import io.github.c4software.gliff.domain.settings.Settings
 import io.github.c4software.gliff.domain.settings.SettingsRepository
 import io.github.c4software.gliff.presentation.UiStateSharing
@@ -64,12 +63,8 @@ class SessionViewModel(
     /** The window is the one in front: the web mirror shows it. */
     fun onShown() = sessions.front(machineId)
 
-    /** The video area is `width x height` pixels at `density`, shrunk by `zoom` under the keyboard. */
-    fun onArea(width: Int, height: Int, density: Float, zoom: Float) {
-        val options = settings.settings.value
-        val forced = options.forcedFor(controller.machine) != null
-        areaScale(density, zoom, options.keyboardZoom, forced)?.let { controller.setWindowSize(width, height, it) }
-    }
+    /** The video area is `width x height` pixels at `density`. */
+    fun onArea(width: Int, height: Int, density: Float) = controller.setWindowSize(width, height, density)
 
     /** The picture is pinched `zoom` times larger, and has been still for a moment. */
     fun onMagnified(zoom: Float) = controller.setMagnified(zoom)
