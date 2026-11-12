@@ -1,0 +1,3 @@
+[tools]
+android-sdk = "latest"
+java = "temurin-21"
