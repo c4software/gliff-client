@@ -385,10 +385,10 @@ fun SessionContent(
                 }
         when (state) {
             is SessionState.Streaming -> {}
-            SessionState.Connecting -> Notice {
+            is SessionState.Connecting -> Notice {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.padding(4.dp))
-                    Text(strings.connecting(address))
+                    Text(strings.connecting(address, state.tunnel))
                 }
             }
             is SessionState.Failed -> Notice {

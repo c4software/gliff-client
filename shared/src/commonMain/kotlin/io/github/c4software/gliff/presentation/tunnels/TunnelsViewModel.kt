@@ -2,6 +2,7 @@ package io.github.c4software.gliff.presentation.tunnels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.c4software.gliff.data.tunnel.TunnelSessions
 import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
@@ -11,10 +12,8 @@ import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.presentation.UiStateSharing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -51,6 +50,8 @@ class TunnelsViewModel(
     private val tunnels: TunnelRepository,
     private val network: TunnelNetwork,
     private val removal: TunnelRemoval,
+    /** Owns when nodes start and stop, so a login never stops a node a session uses. */
+    private val nodes: TunnelSessions,
 ) : ViewModel() {
     private val newTunnel = Tunnel(name = "", deviceName = Tunnel.defaultDeviceName(network.deviceModel))
     private val deleting = MutableStateFlow<TunnelDeletion?>(null)
@@ -80,8 +81,8 @@ class TunnelsViewModel(
     fun save(tunnel: Tunnel) = tunnels.save(tunnel)
 
     /**
-     * Log `tunnel` in with an auth key. The node runs only for the login: it
-     * stops whatever the outcome.
+     * Log `tunnel` in with an auth key. The node runs for the login and stops
+     * after it, whatever the outcome, unless a session is using it.
      */
     fun loginWithKey(tunnel: Tunnel, authKey: String) {
         val key = authKey.trim()
@@ -90,14 +91,12 @@ class TunnelsViewModel(
         loggingIn.update { it + tunnel.id }
         viewModelScope.launch {
             try {
-                network.start(tunnel)
-                network.loginWithKey(tunnel, key)
+                nodes.using(tunnel) { network.loginWithKey(tunnel, key) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
             } finally {
-                withContext(NonCancellable) { network.stop(tunnel.id) }
                 loggingIn.update { it - tunnel.id }
             }
         }
@@ -114,14 +113,14 @@ class TunnelsViewModel(
         loggingIn.update { it + tunnel.id }
         browserLogins[tunnel.id] = viewModelScope.launch {
             try {
-                network.start(tunnel)
-                network.loginInBrowser(tunnel).collect { url -> browserLogin.value = BrowserLogin(tunnel.id, url) }
+                nodes.using(tunnel) {
+                    network.loginInBrowser(tunnel).collect { url -> browserLogin.value = BrowserLogin(tunnel.id, url) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
             } finally {
-                withContext(NonCancellable) { network.stop(tunnel.id) }
                 browserLogins.remove(tunnel.id)
                 if (browserLogin.value?.tunnelId == tunnel.id) browserLogin.value = null
                 loggingIn.update { it - tunnel.id }
@@ -146,14 +145,12 @@ class TunnelsViewModel(
         loggingIn.update { it + tunnel.id }
         viewModelScope.launch {
             try {
-                network.start(tunnel)
-                network.logout(tunnel)
+                nodes.using(tunnel) { network.logout(tunnel) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
             } finally {
-                withContext(NonCancellable) { network.stop(tunnel.id) }
                 loggingIn.update { it - tunnel.id }
             }
         }
@@ -165,7 +162,13 @@ class TunnelsViewModel(
             for (tunnel in tunnels.tunnels.value) {
                 if (tunnel.id in loggingIn.value) continue
                 try {
-                    network.refresh(tunnel)
+                    // A Tunnel that never logged in has nothing to read, and needs no node.
+                    // Otherwise the node is held here, so a session using it keeps it running.
+                    if (network.loginStates.value[tunnel.id] == null) {
+                        network.refresh(tunnel)
+                    } else {
+                        nodes.using(tunnel) { network.refresh(tunnel) }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

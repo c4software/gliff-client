@@ -63,8 +63,10 @@ class SessionController(
     private val clipboardOut: (String) -> Unit = {},
     /** Whether the clipboard is shared at all; asked each time. */
     private val clipboardOn: () -> Boolean = { true },
+    /** The name of the Tunnel the machine connects through, null for a Direct one; the connecting screen says it. */
+    private val tunnelName: () -> String? = { null },
 ) {
-    private val mutableState = MutableStateFlow<SessionState>(SessionState.Connecting)
+    private val mutableState = MutableStateFlow<SessionState>(SessionState.Connecting(tunnelName()))
     val state: StateFlow<SessionState> get() = mutableState
 
     val machine: Machine? get() = machines.find(machineId)
@@ -117,7 +119,7 @@ class SessionController(
     fun start() {
         if (closed) return
         job?.cancel()
-        mutableState.value = SessionState.Connecting
+        mutableState.value = SessionState.Connecting(tunnelName())
         job = scope.launch { mutableState.value = runOnce() }
     }
 

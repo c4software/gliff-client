@@ -22,7 +22,8 @@ data class StreamInfo(
 data class HostKeyInfo(val algorithm: String, val fingerprint: String)
 
 sealed interface SessionState {
-    data object Connecting : SessionState
+    /** `tunnel` is the name of the Tunnel the connection goes through, null when it goes Direct. */
+    data class Connecting(val tunnel: String? = null) : SessionState
 
     /**
      * The user has to confirm the server's key. `previous` is the fingerprint

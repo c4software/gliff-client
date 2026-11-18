@@ -30,6 +30,14 @@ interface TunnelNetwork {
     /** Log `tunnel` out: the device leaves the tailnet and the Tunnel needs login again. */
     suspend fun logout(tunnel: Tunnel)
 
+    /**
+     * Reach `host:port` inside the tailnet of `tunnel` (starting its node if it
+     * is stopped); `host` is a MagicDNS short or full name or a 100.x address.
+     * Returns a port on 127.0.0.1 whose first connection is the tailnet
+     * connection. Fails here, not later, when the peer cannot be reached.
+     */
+    suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int
+
     /** Read the live login state of `tunnel` into [loginStates], starting the node for it if it is stopped. */
     suspend fun refresh(tunnel: Tunnel) = Unit
 

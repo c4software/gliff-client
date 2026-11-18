@@ -147,6 +147,13 @@ class AndroidTunnelNetwork(
         states.update { it + (tunnelId to LoginState.LoggedIn) }
     }
 
+    override suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int {
+        // Only fetching the node holds the lock: a dial can take a while, and
+        // starting or stopping other nodes must not wait for it.
+        val node = lock.withLock { nodeOf(tunnel) }
+        return withContext(io) { node.dial(host, port.toLong()).toInt() }
+    }
+
     override suspend fun stop(tunnelId: String) {
         lock.withLock {
             val node = nodes.remove(tunnelId) ?: return

@@ -92,6 +92,7 @@ private class RecordingNetwork : TunnelNetwork {
     override suspend fun loginWithKey(tunnel: Tunnel, authKey: String) = Unit
     override fun loginInBrowser(tunnel: Tunnel): Flow<String> = emptyFlow()
     override suspend fun logout(tunnel: Tunnel) = Unit
+    override suspend fun dial(tunnel: Tunnel, host: String, port: Int) = 0
     override suspend fun stop(tunnelId: String) {
         calls += "stop $tunnelId"
     }

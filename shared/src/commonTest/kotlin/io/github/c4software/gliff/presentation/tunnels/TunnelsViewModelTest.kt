@@ -4,6 +4,8 @@ import io.github.c4software.gliff.data.local.MemoryStore
 import io.github.c4software.gliff.data.local.StoredMachineRepository
 import io.github.c4software.gliff.data.local.StoredTunnelRepository
 import io.github.c4software.gliff.data.tunnel.FakeTunnelNetwork
+import io.github.c4software.gliff.data.tunnel.TunnelSessions
+import kotlinx.coroutines.CoroutineScope
 import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
@@ -30,8 +32,10 @@ class TunnelsViewModelTest {
     private val machines = StoredMachineRepository(MemoryStore())
     private val network = FakeTunnelNetwork(deviceModel = "Pixel 8 Pro")
 
+    private val nodes = TunnelSessions(network, tunnels, CoroutineScope(dispatcher))
+
     private fun TestScope.viewModel(): TunnelsViewModel {
-        val viewModel = TunnelsViewModel(tunnels, network, TunnelRemoval(machines, tunnels, network))
+        val viewModel = TunnelsViewModel(tunnels, network, TunnelRemoval(machines, tunnels, network), nodes)
         backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -162,6 +166,21 @@ class TunnelsViewModelTest {
     }
 
     @Test
+    fun aLoginDoesNotStopANodeASessionIsUsing() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        nodes.opened("1")
+        advanceUntilIdle()
+        viewModel.loginWithKey(work, "tskey-auth-abc")
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "key 1 tskey-auth-abc"), network.calls)
+        nodes.closed("1")
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "key 1 tskey-auth-abc", "stop 1"), network.calls)
+    }
+
+    @Test
     fun aRefusedAuthKeyIsReportedAndTheNodeStillStops() = runTest(dispatcher) {
         val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
         val viewModel = viewModel()
@@ -242,6 +261,18 @@ class TunnelsViewModelTest {
         viewModel.refresh()
         advanceUntilIdle()
         assertEquals(listOf("refresh 1", "refresh 2"), network.calls)
+    }
+
+    @Test
+    fun refreshingALoggedInTunnelHoldsItsNodeSoASessionKeepsIt() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.save(Tunnel(id = "1", name = "1", deviceName = "gliff-1"))
+        network.report("1", LoginState.LoggedIn)
+        nodes.opened("1")
+        advanceUntilIdle()
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "refresh 1"), network.calls)
     }
 
     @Test

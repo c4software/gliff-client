@@ -38,7 +38,7 @@ interface Strings {
     val keyTitle: String
     val keyExplain: String
     val keyLoading: String
-    fun connecting(address: String): String
+    fun connecting(address: String, tunnel: String?): String
     val hostKeyTitle: String
     fun hostKeyExplain(address: String): String
     val hostKeyChangedTitle: String
@@ -141,7 +141,8 @@ object English : Strings {
     override val keyTitle = "This device's SSH key"
     override val keyExplain = "Append this line to ~/.ssh/authorized_keys on each remote machine."
     override val keyLoading = "Creating the key…"
-    override fun connecting(address: String) = "Connecting to $address…"
+    override fun connecting(address: String, tunnel: String?) =
+        if (tunnel == null) "Connecting to $address…" else "Connecting to $address through $tunnel…"
     override val hostKeyTitle = "Unknown machine"
     override fun hostKeyExplain(address: String) =
         "First connection to $address. Check that this fingerprint is the machine's own " +
@@ -254,7 +255,8 @@ object French : Strings {
     override val keyTitle = "Clé SSH de cet appareil"
     override val keyExplain = "Ajoutez cette ligne à ~/.ssh/authorized_keys sur chaque machine distante."
     override val keyLoading = "Création de la clé…"
-    override fun connecting(address: String) = "Connexion à $address…"
+    override fun connecting(address: String, tunnel: String?) =
+        if (tunnel == null) "Connexion à $address…" else "Connexion à $address par $tunnel…"
     override val hostKeyTitle = "Machine inconnue"
     override fun hostKeyExplain(address: String) =
         "Première connexion à $address. Vérifiez que cette empreinte est bien celle de la machine " +
