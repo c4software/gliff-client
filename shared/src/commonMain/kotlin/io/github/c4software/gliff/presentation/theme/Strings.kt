@@ -96,6 +96,10 @@ interface Strings {
     val loginNeedsLogin: String
     val loginExpired: String
     val loginWithKey: String
+    val loginInBrowser: String
+    val logoutAction: String
+    fun logoutTitle(tunnel: String): String
+    val logoutExplain: String
     val loginAction: String
     val authKey: String
     val loggingIn: String
@@ -201,6 +205,10 @@ object English : Strings {
     override val loginNeedsLogin = "Needs login"
     override val loginExpired = "Key expired"
     override val loginWithKey = "Log in with an auth key"
+    override val loginInBrowser = "Log in with the browser"
+    override val logoutAction = "Log out"
+    override fun logoutTitle(tunnel: String) = "Log out $tunnel?"
+    override val logoutExplain = "This device leaves the tailnet. The tunnel then needs a new login."
     override val loginAction = "Log in"
     override val authKey = "Auth key"
     override val loggingIn = "Logging in…"
@@ -310,6 +318,10 @@ object French : Strings {
     override val loginNeedsLogin = "Connexion requise"
     override val loginExpired = "Clé expirée"
     override val loginWithKey = "Se connecter avec une clé d'authentification"
+    override val loginInBrowser = "Se connecter avec le navigateur"
+    override val logoutAction = "Se déconnecter"
+    override fun logoutTitle(tunnel: String) = "Déconnecter $tunnel ?"
+    override val logoutExplain = "Cet appareil quitte le tailnet. Le tunnel demandera alors une nouvelle connexion."
     override val loginAction = "Se connecter"
     override val authKey = "Clé d'authentification"
     override val loggingIn = "Connexion…"

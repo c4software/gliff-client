@@ -9,7 +9,11 @@ import io.github.c4software.gliff.tunnel.Node
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -22,7 +26,7 @@ import kotlinx.coroutines.withContext
  * Tunnel, in userspace networking mode. No VpnService is involved: a node
  * only carries what the app dials through it.
  *
- * Browser login, logout and dialling through a node come with later tickets.
+ * Dialling through a node comes with a later ticket.
  */
 class AndroidTunnelNetwork(
     private val context: Context,
@@ -69,11 +73,79 @@ class AndroidTunnelNetwork(
         }
     }
 
-    override fun loginInBrowser(tunnel: Tunnel): Flow<String> =
-        throw UnsupportedOperationException("browser login is not built in yet")
+    /**
+     * The login URL, and the end of the flow once the user has approved it.
+     * Cancelling the collector abandons the login. The caller started the
+     * node and stops it.
+     */
+    override fun loginInBrowser(tunnel: Tunnel): Flow<String> = callbackFlow {
+        val node = lock.withLock { nodeOf(tunnel) }
+        val login = launch(io) {
+            try {
+                node.loginInBrowser { url -> trySend(url) }
+                markLoggedIn(tunnel.id)
+                close()
+            } catch (e: Exception) {
+                close(e)
+            }
+        }
+        awaitClose {
+            node.cancelLogin()
+            login.cancel()
+        }
+    }
 
-    override suspend fun logout(tunnel: Tunnel) =
-        throw UnsupportedOperationException("logout is not built in yet")
+    override suspend fun logout(tunnel: Tunnel) {
+        lock.withLock {
+            val node = nodeOf(tunnel)
+            withContext(io) {
+                node.logout()
+                loginMarker(tunnel.id).delete()
+            }
+            states.update { it + (tunnel.id to LoginState.NeedsLogin) }
+        }
+    }
+
+    /**
+     * Asks a node that has logged in before where its login stands: a key that
+     * ran out shows as expired. A Tunnel that never logged in needs no node
+     * to say it needs login.
+     */
+    override suspend fun refresh(tunnel: Tunnel) {
+        lock.withLock {
+            if (!loginMarker(tunnel.id).exists()) return
+            val node = nodeOf(tunnel)
+            val wasRunning = withContext(io) { node.state() != "Stopped" }
+            try {
+                withContext(io) {
+                    if (!wasRunning) node.start()
+                    var reading = node.loginState(true)
+                    var polls = 1
+                    while (reading == "Unknown" && polls < REFRESH_POLLS) {
+                        Thread.sleep(REFRESH_POLL_MS)
+                        reading = node.loginState(true)
+                        polls++
+                    }
+                    reading
+                }.let { reading ->
+                    val state = when (reading) {
+                        "LoggedIn" -> LoginState.LoggedIn
+                        "Expired" -> LoginState.Expired
+                        "NeedsLogin" -> LoginState.NeedsLogin
+                        else -> null
+                    }
+                    if (state != null) states.update { it + (tunnel.id to state) }
+                }
+            } finally {
+                if (!wasRunning) withContext(NonCancellable + io) { node.close() }
+            }
+        }
+    }
+
+    private fun markLoggedIn(tunnelId: String) {
+        loginMarker(tunnelId).apply { parentFile?.mkdirs() }.createNewFile()
+        states.update { it + (tunnelId to LoginState.LoggedIn) }
+    }
 
     override suspend fun stop(tunnelId: String) {
         lock.withLock {
@@ -90,5 +162,7 @@ class AndroidTunnelNetwork(
 
     private companion object {
         const val LOGIN_MARKER = "gliff-login"
+        const val REFRESH_POLLS = 8
+        const val REFRESH_POLL_MS = 1000L
     }
 }

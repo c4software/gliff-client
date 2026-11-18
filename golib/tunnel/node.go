@@ -46,6 +46,11 @@ type Node struct {
 
 	mu  sync.Mutex
 	srv *tsnet.Server
+
+	// A browser login in progress (login.go); apart from mu so that it can be
+	// cancelled while it waits.
+	loginMu     sync.Mutex
+	cancelLogin context.CancelFunc
 }
 
 // NewNode prepares a node and starts nothing. dir holds its keys and login,
