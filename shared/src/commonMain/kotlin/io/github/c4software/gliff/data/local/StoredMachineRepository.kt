@@ -54,11 +54,13 @@ internal data class MachineRecord(
     val forcedWidth: Int = Machine.INHERIT,
     val forcedHeight: Int = Machine.INHERIT,
     val hostKey: String? = null,
+    val tunnelId: String? = null,
 ) {
     constructor(machine: Machine) : this(
         machine.id, machine.user, machine.host, machine.port, machine.headless, machine.output,
         machine.serverBin, machine.forcedWidth, machine.forcedHeight, machine.hostKey,
+        machine.tunnelId,
     )
 
-    fun toMachine() = Machine(id, user, host, port, headless, output, serverBin, forcedWidth, forcedHeight, hostKey)
+    fun toMachine() = Machine(id, user, host, port, headless, output, serverBin, forcedWidth, forcedHeight, hostKey, tunnelId)
 }
