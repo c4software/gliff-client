@@ -38,6 +38,12 @@ interface TunnelNetwork {
      */
     suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int
 
+    /**
+     * The route to the peer `host` (as in [dial]) in the tailnet of `tunnel`,
+     * kept current while the flow is collected. Needs the node to be running.
+     */
+    fun route(tunnel: Tunnel, host: String): Flow<Route>
+
     /** Read the live login state of `tunnel` into [loginStates], starting the node for it if it is stopped. */
     suspend fun refresh(tunnel: Tunnel) = Unit
 
