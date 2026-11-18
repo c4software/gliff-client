@@ -6,3 +6,8 @@ java = "temurin-21"
 # at the version scripts/build-tunnel.sh names:
 #   sdkmanager "ndk;27.3.13750724"
 go = "1.27.4"
+
+[env]
+# Go tests build like the app: without Tailscale's log uploader (see
+# golib/tunnel/nologs_test.go).
+GOFLAGS = "-tags=ts_omit_logtail"

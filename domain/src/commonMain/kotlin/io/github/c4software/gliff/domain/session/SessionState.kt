@@ -62,6 +62,11 @@ sealed interface SessionError {
         override val incompatible get() = true
     }
 
+    /** The Tunnel of the machine was deleted. Editing the machine fixes it; retrying does not. */
+    data object TunnelRemoved : SessionError {
+        override val incompatible get() = true
+    }
+
     /** The Tunnel the machine goes through is logged out or its key expired; logging in fixes it. */
     data class TunnelNeedsLogin(val tunnelId: String, val tunnel: String) : SessionError {
         override val incompatible get() = false

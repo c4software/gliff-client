@@ -62,8 +62,12 @@ class Sessions(
     /** Keeps a Tunnel's node up while a session goes through it; null where the platform has no Tunnels. */
     private val tunnelSessions: TunnelSessions? = null,
 ) {
-    /** `tunnelId` is the Tunnel the session was opened through, which it releases when it ends. */
-    private class Entry(val controller: SessionController, val tap: Tap, val tunnelId: String?)
+    /**
+     * `tunnelId` is the Tunnel whose node this session holds up, which it
+     * releases when it ends. It follows the machine when the user edits its
+     * Tunnel, so a reconnect always dials through a node that is held.
+     */
+    private class Entry(val controller: SessionController, val tap: Tap, @Volatile var tunnelId: String?)
 
     /** Replaced whole on each change, so that other threads read it as it is. */
     @Volatile
@@ -103,8 +107,21 @@ class Sessions(
         scope.launch {
             combine(settings.settings, machines.machines) { options, _ -> options }.collect { options ->
                 entries.values.forEach { it.controller.setForced(options.forcedFor(it.controller.machine)) }
+                entries.forEach { (id, entry) -> followTunnel(id, entry) }
             }
         }
+    }
+
+    /** The machine of `entry` was edited: hold the node of its Tunnel now, and let go of the old one. */
+    private fun followTunnel(machineId: String, entry: Entry) {
+        val nodes = tunnelSessions ?: return
+        val now = machines.find(machineId)?.tunnelId
+        val before = entry.tunnelId
+        if (now == before) return
+        entry.tunnelId = now
+        // Held before released: the node of a Tunnel in both stays up.
+        now?.let(nodes::opened)
+        before?.let(nodes::closed)
     }
 
     /** The session in front, for what comes from outside its window. */

@@ -91,11 +91,39 @@ class SessionsTunnelTest {
         assertEquals(SessionState.Connecting("Work"), sessions.session(server.id).state.value)
     }
 
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5000
+        while (!done() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        check(done()) { "$what: ${network.calls}" }
+    }
+
     @Test
-    fun aMachineEditedToAnotherTunnelWhileOpenReleasesTheTunnelItOpenedThrough() {
+    fun aMachineEditedToAnotherTunnelWhileOpenMovesItsHoldToTheNewTunnel() {
         sessions.session(pi.id)
         machines.save(pi.copy(tunnelId = "2"))
+        // The new node is up before the old one stops, so a reconnect never dials an uncounted node.
+        waitFor("moved") { network.calls == listOf("start 1", "start 2", "stop 1") }
         sessions.endSession(pi.id)
+        waitFor("ended") { network.calls.last() == "stop 2" }
+        assertEquals(listOf("start 1", "start 2", "stop 1", "stop 2"), network.calls)
+    }
+
+    @Test
+    fun aMachineEditedToDirectWhileOpenReleasesItsTunnelAndEndingItStopsNothingMore() {
+        sessions.session(pi.id)
+        machines.save(pi.copy(tunnelId = null))
+        waitFor("released") { network.calls == listOf("start 1", "stop 1") }
+        sessions.endSession(pi.id)
+        Thread.sleep(100)
         assertEquals(listOf("start 1", "stop 1"), network.calls)
+    }
+
+    @Test
+    fun aMachineEditedFromDirectToATunnelWhileOpenHoldsThatTunnel() {
+        sessions.session(direct.id)
+        machines.save(direct.copy(tunnelId = "1"))
+        waitFor("held") { network.calls == listOf("start 1") }
+        sessions.endSession(direct.id)
+        waitFor("ended") { network.calls == listOf("start 1", "stop 1") }
     }
 }

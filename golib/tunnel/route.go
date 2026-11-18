@@ -1,9 +1,7 @@
 package tunnel
 
 import (
-	"context"
 	"strings"
-	"time"
 
 	"tailscale.com/ipn/ipnstate"
 )
@@ -54,19 +52,7 @@ func isPeer(p *ipnstate.PeerStatus, host string) bool {
 // RouteRelayed or RouteUnknown. It is a snapshot: a path usually starts
 // relayed and turns direct once traffic has flowed, so callers ask again.
 func (n *Node) Route(host string) string {
-	n.mu.Lock()
-	srv := n.srv
-	n.mu.Unlock()
-	if srv == nil {
-		return RouteUnknown
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	lc, err := srv.LocalClient()
-	if err != nil {
-		return RouteUnknown
-	}
-	st, err := lc.Status(ctx)
+	st, err := n.status(true)
 	if err != nil {
 		return RouteUnknown
 	}

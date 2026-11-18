@@ -4,7 +4,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where a Tunnel's login stands. */
-enum class LoginState { LoggedIn, NeedsLogin, Expired }
+enum class LoginState {
+    LoggedIn,
+
+    /** Never logged in: the device has no record in any tailnet. */
+    NeedsLogin,
+
+    /** Logged in before and the key ran out. */
+    Expired,
+
+    /** Logged in before, then logged out: the tailnet still has the device under its name. */
+    LoggedOut,
+}
 
 /**
  * What the platform does for Tunnels: it runs one Tailscale node for each.
@@ -31,10 +42,14 @@ interface TunnelNetwork {
     suspend fun logout(tunnel: Tunnel)
 
     /**
-     * Reach `host:port` inside the tailnet of `tunnel` (starting its node if it
-     * is stopped); `host` is a MagicDNS short or full name or a 100.x address.
-     * Returns a port on 127.0.0.1 whose first connection is the tailnet
-     * connection. Fails here, not later, when the peer cannot be reached.
+     * Reach `host:port` inside the tailnet of `tunnel`; `host` is a MagicDNS
+     * short or full name or a 100.x address. Returns a port on 127.0.0.1 whose
+     * first connection is the tailnet connection. Fails here, not later, when
+     * the peer cannot be reached.
+     *
+     * The node must be running: a dial never starts one, and stopping the node
+     * ([stop]) aborts a dial under way with [TunnelDialException.NodeStopped].
+     * Whoever starts nodes (TunnelSessions) owns their lifetime.
      */
     suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int
 

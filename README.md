@@ -89,6 +89,12 @@ on a machine. The machine's host is then a tailnet name or `100.x` address.
 - Tailscale SSH opens no PAM session, so `XDG_RUNTIME_DIR` is absent there. The
   client's `XDG_RUNTIME_DIR` workaround still applies through a Tunnel.
 
+The Tailscale node is built from [tailscale.com](https://github.com/tailscale/tailscale),
+BSD 3-Clause. Its licence is in [`licenses/tailscale-LICENSE.txt`](licenses/tailscale-LICENSE.txt)
+and ships in the APK as `assets/tailscale-LICENSE.txt`. The node's log upload
+to log.tailscale.com is compiled out (`ts_omit_logtail`): nothing the node
+says leaves the device.
+
 ## Layout
 
 | Path | Content |

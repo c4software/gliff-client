@@ -13,12 +13,12 @@ import org.koin.dsl.module
 
 val presentationModule = module {
     viewModel {
+        val network = getOrNull<TunnelNetwork>()
         MachinesViewModel(
             get(), get(), get(), getOrNull(), get(), getOrNull() ?: NoPreviews, get<Sessions>().open,
-            tunnelsAvailable = getOrNull<TunnelNetwork>() != null,
-            // Without a TunnelNetwork the editor has no picker, so no repository is given.
-            tunnels = getOrNull<TunnelNetwork>()?.let { get<TunnelRepository>() },
-            deviceModel = getOrNull<TunnelNetwork>()?.deviceModel.orEmpty(),
+            // Without a TunnelNetwork the list has no Tailscale screen and the editor no picker.
+            tunnels = network?.let { get<TunnelRepository>() },
+            deviceModel = network?.deviceModel.orEmpty(),
         )
     }
     // Only where the platform has a TunnelNetwork: the screen is hidden elsewhere.

@@ -21,7 +21,7 @@ func TestAFailedDialIsTaggedWithItsCause(t *testing.T) {
 		{"refused", errors.New("connection refused"), "peer-unreachable: "},
 	}
 	for _, c := range cases {
-		_, err := bridge(func(context.Context, string, string) (net.Conn, error) { return nil, c.err }, "pi", 22)
+		_, err := bridge(context.Background(), func(context.Context, string, string) (net.Conn, error) { return nil, c.err }, "pi", 22)
 		if err == nil || !strings.HasPrefix(err.Error(), c.tag) {
 			t.Errorf("%s: got %v, want prefix %q", c.name, err, c.tag)
 		}
@@ -32,7 +32,7 @@ func TestAFailedDialIsTaggedWithItsCause(t *testing.T) {
 }
 
 func TestANodeThatNeedsLoginSaysSoWithoutDialling(t *testing.T) {
-	err := requireLogin(func() string { return "NeedsLogin" }, time.Second)
+	err := requireLogin(context.Background(), func() string { return "NeedsLogin" }, time.Second)
 	if err == nil || !strings.HasPrefix(err.Error(), "needs-login: ") {
 		t.Fatalf("got %v", err)
 	}
@@ -40,7 +40,7 @@ func TestANodeThatNeedsLoginSaysSoWithoutDialling(t *testing.T) {
 
 func TestARunningNodeMayDial(t *testing.T) {
 	for _, state := range []string{"Running", "Starting", "Stopped"} {
-		if err := requireLogin(func() string { return state }, time.Second); err != nil {
+		if err := requireLogin(context.Background(), func() string { return state }, time.Second); err != nil {
 			t.Errorf("%s: %v", state, err)
 		}
 	}
@@ -50,14 +50,14 @@ func TestANodeStillStartingIsWaitedForBeforeSayingItNeedsLogin(t *testing.T) {
 	states := []string{"NoState", "NoState", "NeedsLogin"}
 	i := 0
 	state := func() string { s := states[min(i, len(states)-1)]; i++; return s }
-	err := requireLogin(state, 5*time.Second)
+	err := requireLogin(context.Background(), state, 5*time.Second)
 	if err == nil || !strings.HasPrefix(err.Error(), "needs-login: ") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestANodeThatNeverLeavesNoStateMayStillDial(t *testing.T) {
-	if err := requireLogin(func() string { return "NoState" }, 50*time.Millisecond); err != nil {
+	if err := requireLogin(context.Background(), func() string { return "NoState" }, 50*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 }

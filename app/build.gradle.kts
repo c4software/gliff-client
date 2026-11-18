@@ -53,6 +53,10 @@ android {
         }
     }
 
+    // The licence notices of what the app embeds (licenses/) ship in the APK
+    // as assets/tailscale-LICENSE.txt, as the BSD licence of Tailscale asks.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("licenses"))
+
     // Production signing, from outside the repository: the environment
     // (RELEASE_KEYSTORE, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS,
     // RELEASE_KEY_PASSWORD), or else the properties file that the

@@ -14,6 +14,19 @@ class TunnelDialExceptionTest {
     }
 
     @Test
+    fun aStoppedNodeIsItsOwnError() {
+        assertIs<TunnelDialException.NodeStopped>(TunnelDialException.fromNode("node-stopped: the node is not running"))
+    }
+
+    @Test
+    fun theNodesLoginMessagesBecomeTypedErrors() {
+        assertIs<TunnelLoginException.EmptyAuthKey>(TunnelLoginException.fromNode("empty-auth-key: the auth key is empty"))
+        assertEquals("NeedsLogin; key refused", TunnelLoginException.fromNode("login-incomplete: NeedsLogin; key refused").message)
+        assertIs<TunnelLoginException.Incomplete>(TunnelLoginException.fromNode("login-incomplete: x"))
+        assertEquals("no such directory", assertIs<TunnelLoginException.Other>(TunnelLoginException.fromNode("no such directory")).message)
+    }
+
+    @Test
     fun theDetailIsWhatFollowsTheTag() {
         assertEquals("lookup pi: no such host", TunnelDialException.fromNode("name-not-found: lookup pi: no such host")?.message)
     }

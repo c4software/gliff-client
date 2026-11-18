@@ -54,6 +54,14 @@ class MachineTest {
     }
 
     @Test
+    fun goingThroughAnotherTunnelOrNoneChangesNothingElseButTheTrustedKey() {
+        val m = Machine(id = "1", user = "val", host = "box", port = 2222, headless = false, output = "DP-1", hostKey = "SHA256:abc", tunnelId = "t1")
+        assertEquals(m.copy(tunnelId = null, hostKey = null), m.through(null))
+        assertEquals(m.copy(tunnelId = "t2", hostKey = null), m.through("t2"))
+        assertEquals(m, m.through("t1"))
+    }
+
+    @Test
     fun anEditWithoutATunnelKeepsTheMachinesTunnel() {
         val m = Machine(user = "val", host = "box", tunnelId = "t1")
         assertEquals("t1", m.edited("root", "box", 22, true, "", "gliff-server", -1, -1).tunnelId)
