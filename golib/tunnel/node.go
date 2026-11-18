@@ -33,9 +33,9 @@ const (
 const loginTimeout = 60 * time.Second
 
 func init() {
-	// Asks for no log upload. tsnet's logger does not read this knob in
-	// v1.104.7 (startLogger), so it is a request, not a guarantee: see the
-	// follow-up on log upload in the ticket report.
+	// tsnet's logger does not read this knob in v1.104.7 (startLogger); the
+	// ts_omit_logtail build tag is what stops log upload. This stays for
+	// versions that honour it.
 	os.Setenv("TS_NO_LOGS_NO_SUPPORT", "true")
 }
 

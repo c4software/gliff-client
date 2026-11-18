@@ -31,8 +31,10 @@ go build -o "$tools/gobind" golang.org/x/mobile/cmd/gobind
 export PATH="$tools:$PATH"
 # -trimpath and an empty build id keep the output the same from any checkout;
 # -s -w drop symbol tables and DWARF, a third of the size.
-# The ts_omit tags leave out Tailscale features a client node does not use.
+# ts_omit_logtail swaps Tailscale's log uploader for a no-op: tsnet ignores
+# TS_NO_LOGS_NO_SUPPORT, so the tag is what stops log upload (tunnel/nologs_test.go).
 go tool gomobile bind \
+    -tags ts_omit_logtail \
     -target="$targets" \
     -androidapi 29 \
     -trimpath \
