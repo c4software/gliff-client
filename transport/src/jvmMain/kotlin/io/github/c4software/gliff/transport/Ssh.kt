@@ -6,6 +6,7 @@ import io.github.c4software.gliff.proto.ByteSource
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.PublicKey
+import javax.net.SocketFactory
 import kotlin.concurrent.thread
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
@@ -44,7 +45,8 @@ object Ssh {
         key: java.security.KeyPair,
         hostKeys: HostKeyCheck,
         log: (String) -> Unit = {},
-    ): Transport = connect(target, { it.loadKeys(key) }, hostKeys, log = log)
+        socketFactory: SocketFactory? = null,
+    ): Transport = connect(target, { it.loadKeys(key) }, hostKeys, log = log, socketFactory = socketFactory)
 
     /**
      * [connect], trusting only the host key with fingerprint `trusted`
@@ -59,8 +61,9 @@ object Ssh {
         key: java.security.KeyPair,
         trusted: String?,
         log: (String) -> Unit = {},
+        socketFactory: SocketFactory? = null,
     ): Transport = try {
-        connect(target, key, { it.fingerprint == trusted }, log)
+        connect(target, key, { it.fingerprint == trusted }, log, socketFactory)
     } catch (e: HostKeyRejectedException) {
         val seen = HostKeyInfo(e.key.algorithm, e.key.fingerprint)
         throw if (trusted == null) UnknownHostKeyException(seen) else ChangedHostKeyException(trusted, seen)
@@ -69,6 +72,8 @@ object Ssh {
     /**
      * Connect, authenticate with `keys` and start `gliff-server --stdio`.
      * Blocking. Lines the server writes to stderr go to `log`.
+     * With a `socketFactory`, ssh runs over the socket it creates instead of
+     * dialing `target.host:port`; without one it dials as before.
      *
      * @throws HostKeyRejectedException when `hostKeys` refuses the server.
      * @throws TransportException when the host is unreachable, refuses the
@@ -80,9 +85,14 @@ object Ssh {
         hostKeys: HostKeyCheck,
         connectTimeoutMs: Int = 15_000,
         log: (String) -> Unit = {},
+        socketFactory: SocketFactory? = null,
     ): Transport {
         SshKeys.installProvider()
         val client = SSHClient(DefaultConfig())
+        // A factory may hand back a socket that is already connected (to a
+        // tunnel, say): sshj then skips its own connect and `target.host`
+        // stays the name the host key is checked against.
+        socketFactory?.let { client.socketFactory = it }
         var rejected: HostKey? = null
         client.addHostKeyVerifier(object : HostKeyVerifier {
             override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
