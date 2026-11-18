@@ -22,7 +22,7 @@ val presentationModule = module {
         )
     }
     // Only where the platform has a TunnelNetwork: the screen is hidden elsewhere.
-    viewModel { TunnelsViewModel(get(), get()) }
+    viewModel { TunnelsViewModel(get(), get(), get()) }
     viewModel { SessionTabsViewModel(get()) }
     viewModel { (machineId: String) -> SessionViewModel(machineId, get(), get(), getOrNull()) }
 }

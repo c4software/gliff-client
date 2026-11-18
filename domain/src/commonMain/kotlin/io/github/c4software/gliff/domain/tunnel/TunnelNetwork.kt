@@ -31,4 +31,7 @@ interface TunnelNetwork {
 
     /** Stop the node of the Tunnel with this id. */
     suspend fun stop(tunnelId: String)
+
+    /** Delete the node state (login, keys) the Tunnel with this id left on the device; the node is stopped. */
+    suspend fun forget(tunnelId: String)
 }
