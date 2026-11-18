@@ -127,6 +127,66 @@ class SshTest {
         assertTrue(e !is HostKeyRejectedException)
     }
 
+    /** A target no resolver knows: only the supplied socket can reach the server. */
+    private fun unreachableTarget() = target().copy(host = "gliff-test.invalid")
+
+    private fun viaLoopback(opened: MutableList<String> = ArrayList()) = object : javax.net.SocketFactory() {
+        private val unused = javax.net.SocketFactory.getDefault()
+
+        override fun createSocket(): java.net.Socket =
+            java.net.Socket("127.0.0.1", port).also { opened.add("opened") }
+
+        override fun createSocket(host: String?, port: Int) = unused.createSocket(host, port)
+        override fun createSocket(host: String?, port: Int, local: java.net.InetAddress?, localPort: Int) =
+            unused.createSocket(host, port, local, localPort)
+        override fun createSocket(host: java.net.InetAddress?, port: Int) = unused.createSocket(host, port)
+        override fun createSocket(
+            address: java.net.InetAddress?, port: Int, local: java.net.InetAddress?, localPort: Int,
+        ) = unused.createSocket(address, port, local, localPort)
+    }
+
+    @Test
+    fun aSessionRunsOverTheSocketTheCallerSupplies() {
+        startServer()
+        val opened = ArrayList<String>()
+        val seen = ArrayList<HostKey>()
+        val transport = Ssh.connect(
+            unreachableTarget(), key, { seen.add(it); true }, socketFactory = viaLoopback(opened),
+        )
+        try {
+            assertEquals(1, opened.size)
+            // The host key is still checked against the target's name.
+            assertEquals("gliff-test.invalid", seen.single().host)
+            val sent = ByteArray(5_000) { it.toByte() }
+            transport.sink.write(sent, 0, sent.size)
+            transport.sink.flush()
+            val back = ByteArray(sent.size)
+            var got = 0
+            while (got < back.size) {
+                val n = transport.source.read(back, got, back.size - got)
+                check(n > 0) { "stream ended after $got bytes" }
+                got += n
+            }
+            assertContentEquals(sent, back)
+        } finally {
+            transport.close()
+        }
+    }
+
+    @Test
+    fun trustOnFirstUseHoldsOverASuppliedSocket() {
+        startServer()
+        val factory = viaLoopback()
+        val first = assertFailsWith<UnknownHostKeyException> {
+            Ssh.connectPinned(unreachableTarget(), key, null, socketFactory = factory)
+        }
+        Ssh.connectPinned(unreachableTarget(), key, first.key.fingerprint, socketFactory = factory).close()
+        val changed = assertFailsWith<ChangedHostKeyException> {
+            Ssh.connectPinned(unreachableTarget(), key, "SHA256:other", socketFactory = factory)
+        }
+        assertEquals(first.key, changed.key)
+    }
+
     @Test
     fun theAuthorizedKeyLineIsWhatOpenSshExpects() {
         val line = SshKeys.authorizedKey(key, "phone")
