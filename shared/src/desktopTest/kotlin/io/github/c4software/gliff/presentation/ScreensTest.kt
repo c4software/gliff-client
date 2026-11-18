@@ -133,7 +133,8 @@ class ScreensTest {
 
     @Test
     fun session() {
-        shot("session-connecting", 820, 1700) { Session(SessionState.Connecting) }
+        shot("session-connecting", 820, 1700) { Session(SessionState.Connecting()) }
+        shot("session-connecting-tunnel", 820, 1700) { Session(SessionState.Connecting("Maison")) }
         shot("session-host-key", 820, 1700) {
             Session(SessionState.HostKeyPrompt(HostKeyInfo("Ed25519", "SHA256:f7uPhSCFfqXC5dJVBcw9wvDYZTabtmqGkV0eKHKZKEU"), null))
         }

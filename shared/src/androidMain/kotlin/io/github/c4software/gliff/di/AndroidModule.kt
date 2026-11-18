@@ -28,7 +28,7 @@ fun androidModule(context: Context) = module {
     single { AndroidIdentity(get()) } bind Identity::class
     single { AndroidClipboard(get()) } bind ClipboardWriter::class
     single<Logger> { Logger { message, cause -> android.util.Log.w("gliff", message, cause) } }
-    single<Connector> { SshConnector(get()) }
+    single<Connector> { SshConnector(get(), get(), get()) }
     single<TunnelNetwork> { AndroidTunnelNetwork(get()) }
     single { VideoDecoderFactory(::MediaCodecDecoder) }
     single<Previews> { FilePreviews(get(), get(), get<AppDispatchers>().io) }

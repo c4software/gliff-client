@@ -4,6 +4,8 @@ import io.github.c4software.gliff.data.Logger
 import io.github.c4software.gliff.data.clipboard.ClipboardWriter
 import io.github.c4software.gliff.data.preview.NoPreviews
 import io.github.c4software.gliff.data.preview.Previews
+import io.github.c4software.gliff.data.tunnel.TunnelSessions
+import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.data.video.FrameSink
 import io.github.c4software.gliff.data.video.VideoDecoderFactory
 import io.github.c4software.gliff.domain.machine.MachineRepository
@@ -53,8 +55,13 @@ class Sessions(
     private val decoders: VideoDecoderFactory,
     /** Where a picture of each session's screen goes, taken a moment after it connects. */
     private val previews: Previews = NoPreviews,
+    /** The saved Tunnels, for the name the connecting screen shows; null where the platform has none. */
+    private val tunnels: TunnelRepository? = null,
+    /** Keeps a Tunnel's node up while a session goes through it; null where the platform has no Tunnels. */
+    private val tunnelSessions: TunnelSessions? = null,
 ) {
-    private class Entry(val controller: SessionController, val tap: Tap)
+    /** `tunnelId` is the Tunnel the session was opened through, which it releases when it ends. */
+    private class Entry(val controller: SessionController, val tap: Tap, val tunnelId: String?)
 
     /** Replaced whole on each change, so that other threads read it as it is. */
     @Volatile
@@ -125,8 +132,12 @@ class Sessions(
             onFailure = { logger.log("session failed", it) },
             clipboardOut = clipboard::write,
             clipboardOn = { settings.settings.value.clipboard },
+            tunnelName = { machines.find(machineId)?.tunnelId?.let { tunnels?.find(it)?.name } },
         )
-        entries = entries + (machineId to Entry(controller, tap))
+        // The node starts before the session's first connection, which dials through it.
+        val tunnelId = machines.find(machineId)?.tunnelId?.takeIf { tunnelSessions != null }
+        tunnelId?.let { tunnelSessions?.opened(it) }
+        entries = entries + (machineId to Entry(controller, tap, tunnelId))
         openIds.value = entries.keys
         controller.setForced(settings.settings.value.forcedFor(controller.machine))
         if (frontId == machineId) controller.setViewer(viewport)
@@ -165,6 +176,7 @@ class Sessions(
             it.close()
             it.decoder.close()
         }
+        entry?.tunnelId?.let { tunnelSessions?.closed(it) }
     }
 
     /** One session's video, passed on to the mirror while that session is in front. */
