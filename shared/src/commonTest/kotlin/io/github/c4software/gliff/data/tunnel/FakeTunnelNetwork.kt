@@ -3,10 +3,11 @@ package io.github.c4software.gliff.data.tunnel
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 
 /** A [TunnelNetwork] with no tailnet: a test says which Tunnel is logged in. */
@@ -37,9 +38,24 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
         report(tunnel.id, LoginState.LoggedIn)
     }
 
-    override fun loginInBrowser(tunnel: Tunnel): Flow<String> = flowOf(loginUrl)
+    /** The browser login ends, as if the user approved the URL, once this completes. */
+    var approval = CompletableDeferred<Unit>()
 
-    override suspend fun logout(tunnel: Tunnel) = report(tunnel.id, LoginState.NeedsLogin)
+    override fun loginInBrowser(tunnel: Tunnel): Flow<String> = flow {
+        calls += "browser ${tunnel.id}"
+        emit(loginUrl)
+        approval.await()
+        report(tunnel.id, LoginState.LoggedIn)
+    }
+
+    override suspend fun logout(tunnel: Tunnel) {
+        calls += "logout ${tunnel.id}"
+        report(tunnel.id, LoginState.NeedsLogin)
+    }
+
+    override suspend fun refresh(tunnel: Tunnel) {
+        calls += "refresh ${tunnel.id}"
+    }
 
     /** What `dial` returns, and what it was asked: "dial 1 pi:22". */
     var dialPort = 40_000

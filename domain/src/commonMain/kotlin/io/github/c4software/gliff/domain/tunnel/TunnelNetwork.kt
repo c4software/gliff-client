@@ -27,6 +27,7 @@ interface TunnelNetwork {
     /** The URL to approve in a browser to log `tunnel` in; the flow ends once the login is complete. */
     fun loginInBrowser(tunnel: Tunnel): Flow<String>
 
+    /** Log `tunnel` out: the device leaves the tailnet and the Tunnel needs login again. */
     suspend fun logout(tunnel: Tunnel)
 
     /**
@@ -36,6 +37,9 @@ interface TunnelNetwork {
      * connection. Fails here, not later, when the peer cannot be reached.
      */
     suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int
+
+    /** Read the live login state of `tunnel` into [loginStates], starting the node for it if it is stopped. */
+    suspend fun refresh(tunnel: Tunnel) = Unit
 
     /** Stop the node of the Tunnel with this id. */
     suspend fun stop(tunnelId: String)

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +62,11 @@ fun TunnelsRoute(
         onCancelDelete = viewModel::cancelDelete,
         onLoginWithKey = viewModel::loginWithKey,
         onDismissLoginFailure = viewModel::dismissLoginFailure,
+        onLoginInBrowser = viewModel::loginInBrowser,
+        onCancelLogin = viewModel::cancelBrowserLogin,
+        onLogout = viewModel::logout,
+        onBrowserLoginOpened = viewModel::browserLoginOpened,
+        onRefresh = viewModel::refresh,
     )
 }
 
@@ -75,8 +82,22 @@ fun TunnelsContent(
     onCancelDelete: () -> Unit = {},
     onLoginWithKey: (Tunnel, String) -> Unit = { _, _ -> },
     onDismissLoginFailure: () -> Unit = {},
+    onLoginInBrowser: (Tunnel) -> Unit = {},
+    onCancelLogin: (String) -> Unit = {},
+    onLogout: (Tunnel) -> Unit = {},
+    onBrowserLoginOpened: () -> Unit = {},
+    onRefresh: () -> Unit = {},
 ) {
     var keyFor by remember { mutableStateOf<TunnelItem?>(null) }
+    var loggingOut by remember { mutableStateOf<TunnelItem?>(null) }
+    val uriHandler = LocalUriHandler.current
+    LaunchedEffect(state.browserLogin) {
+        state.browserLogin?.let {
+            uriHandler.openUri(it.url)
+            onBrowserLoginOpened()
+        }
+    }
+    LaunchedEffect(Unit) { onRefresh() }
     var editing by remember { mutableStateOf<TunnelItem?>(null) }
     var adding by remember { mutableStateOf(false) }
     Scaffold(
@@ -114,6 +135,9 @@ fun TunnelsContent(
                     TunnelRow(
                         item, strings,
                         loggingIn = item.tunnel.id in state.loggingIn,
+                        onLoginInBrowser = { onLoginInBrowser(item.tunnel) },
+                        onCancelLogin = { onCancelLogin(item.tunnel.id) },
+                        onLogout = { loggingOut = item },
                         onLoginWithKey = { keyFor = item },
                         onClick = { editing = item },
                     )
@@ -147,6 +171,20 @@ fun TunnelsContent(
                 onDelete(item.tunnel.id)
                 editing = null
             },
+        )
+    }
+    loggingOut?.let { item ->
+        AlertDialog(
+            onDismissRequest = { loggingOut = null },
+            title = { Text(strings.logoutTitle(item.tunnel.name)) },
+            text = { Text(strings.logoutExplain) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onLogout(item.tunnel)
+                    loggingOut = null
+                }) { Text(strings.logoutAction, color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { loggingOut = null }) { Text(strings.cancel) } },
         )
     }
     keyFor?.let { item ->
@@ -191,6 +229,9 @@ private fun TunnelRow(
     item: TunnelItem,
     strings: Strings,
     loggingIn: Boolean,
+    onLoginInBrowser: () -> Unit,
+    onCancelLogin: () -> Unit,
+    onLogout: () -> Unit,
     onLoginWithKey: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -209,8 +250,14 @@ private fun TunnelRow(
             )
             if (loggingIn) {
                 Text(strings.loggingIn, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onCancelLogin) { Text(strings.cancel) }
             } else if (item.login != LoginState.LoggedIn) {
-                TextButton(onClick = onLoginWithKey) { Text(strings.loginWithKey) }
+                Row {
+                    TextButton(onClick = onLoginInBrowser) { Text(strings.loginInBrowser) }
+                    TextButton(onClick = onLoginWithKey) { Text(strings.loginWithKey) }
+                }
+            } else {
+                TextButton(onClick = onLogout) { Text(strings.logoutAction) }
             }
         }
     }
