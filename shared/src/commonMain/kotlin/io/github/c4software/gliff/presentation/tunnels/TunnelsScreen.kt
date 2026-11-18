@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,8 @@ fun TunnelsRoute(
         onDelete = viewModel::askToDelete,
         onConfirmDelete = viewModel::confirmDelete,
         onCancelDelete = viewModel::cancelDelete,
+        onLoginWithKey = viewModel::loginWithKey,
+        onDismissLoginFailure = viewModel::dismissLoginFailure,
     )
 }
 
@@ -70,7 +73,10 @@ fun TunnelsContent(
     onDelete: (String) -> Unit = {},
     onConfirmDelete: () -> Unit = {},
     onCancelDelete: () -> Unit = {},
+    onLoginWithKey: (Tunnel, String) -> Unit = { _, _ -> },
+    onDismissLoginFailure: () -> Unit = {},
 ) {
+    var keyFor by remember { mutableStateOf<TunnelItem?>(null) }
     var editing by remember { mutableStateOf<TunnelItem?>(null) }
     var adding by remember { mutableStateOf(false) }
     Scaffold(
@@ -105,7 +111,12 @@ fun TunnelsContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.tunnels, key = { it.tunnel.id }) { item ->
-                    TunnelRow(item, strings) { editing = item }
+                    TunnelRow(
+                        item, strings,
+                        loggingIn = item.tunnel.id in state.loggingIn,
+                        onLoginWithKey = { keyFor = item },
+                        onClick = { editing = item },
+                    )
                 }
             }
         }
@@ -138,6 +149,25 @@ fun TunnelsContent(
             },
         )
     }
+    keyFor?.let { item ->
+        AuthKeyDialog(
+            item.tunnel.name, strings,
+            onDismiss = { keyFor = null },
+            onLogin = { key ->
+                onLoginWithKey(item.tunnel, key)
+                keyFor = null
+            },
+        )
+    }
+    state.loginFailure?.let { failure ->
+        val name = state.tunnels.firstOrNull { it.tunnel.id == failure.tunnelId }?.tunnel?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = onDismissLoginFailure,
+            title = { Text(strings.loginFailedTitle(name)) },
+            text = { Text(failure.detail) },
+            confirmButton = { TextButton(onClick = onDismissLoginFailure) { Text(strings.close) } },
+        )
+    }
     state.deleting?.let { deletion ->
         AlertDialog(
             onDismissRequest = onCancelDelete,
@@ -157,7 +187,13 @@ fun TunnelsContent(
 }
 
 @Composable
-private fun TunnelRow(item: TunnelItem, strings: Strings, onClick: () -> Unit) {
+private fun TunnelRow(
+    item: TunnelItem,
+    strings: Strings,
+    loggingIn: Boolean,
+    onLoginWithKey: () -> Unit,
+    onClick: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.tunnel.name, style = MaterialTheme.typography.titleMedium)
@@ -171,8 +207,42 @@ private fun TunnelRow(item: TunnelItem, strings: Strings, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (item.login == LoginState.LoggedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            if (loggingIn) {
+                Text(strings.loggingIn, style = MaterialTheme.typography.bodySmall)
+            } else if (item.login != LoginState.LoggedIn) {
+                TextButton(onClick = onLoginWithKey) { Text(strings.loginWithKey) }
+            }
         }
     }
+}
+
+@Composable
+private fun AuthKeyDialog(name: String, strings: Strings, onDismiss: () -> Unit, onLogin: (String) -> Unit) {
+    var key by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.loginWithKeyTitle(name)) },
+        text = {
+            OutlinedTextField(
+                value = key,
+                onValueChange = { key = it },
+                label = { Text(strings.authKey) },
+                placeholder = { Text("tskey-auth-…") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Password,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = key.isNotBlank(), onClick = { onLogin(key) }) { Text(strings.loginAction) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
+    )
 }
 
 internal fun Strings.login(state: LoginState): String = when (state) {

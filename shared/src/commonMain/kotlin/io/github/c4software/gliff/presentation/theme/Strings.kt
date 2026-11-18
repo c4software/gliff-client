@@ -95,6 +95,12 @@ interface Strings {
     val loginLoggedIn: String
     val loginNeedsLogin: String
     val loginExpired: String
+    val loginWithKey: String
+    val loginAction: String
+    val authKey: String
+    val loggingIn: String
+    fun loginWithKeyTitle(tunnel: String): String
+    fun loginFailedTitle(tunnel: String): String
 }
 
 object English : Strings {
@@ -194,6 +200,12 @@ object English : Strings {
     override val loginLoggedIn = "Logged in"
     override val loginNeedsLogin = "Needs login"
     override val loginExpired = "Key expired"
+    override val loginWithKey = "Log in with an auth key"
+    override val loginAction = "Log in"
+    override val authKey = "Auth key"
+    override val loggingIn = "Logging in…"
+    override fun loginWithKeyTitle(tunnel: String) = "Log in $tunnel"
+    override fun loginFailedTitle(tunnel: String) = "Login to $tunnel failed"
     override val mirrorControl = "Control from the browser"
     override val mirrorControlExplain = "The page's mouse and keyboard drive the session. The address then gives control, not just a view."
     override val mirrorDark = "Dark screen while mirrored"
@@ -297,6 +309,12 @@ object French : Strings {
     override val loginLoggedIn = "Connecté"
     override val loginNeedsLogin = "Connexion requise"
     override val loginExpired = "Clé expirée"
+    override val loginWithKey = "Se connecter avec une clé d'authentification"
+    override val loginAction = "Se connecter"
+    override val authKey = "Clé d'authentification"
+    override val loggingIn = "Connexion…"
+    override fun loginWithKeyTitle(tunnel: String) = "Connecter $tunnel"
+    override fun loginFailedTitle(tunnel: String) = "La connexion de $tunnel a échoué"
     override val mirrorControl = "Contrôle depuis le navigateur"
     override val mirrorControlExplain = "La souris et le clavier de la page pilotent la session. L'adresse donne alors le contrôle, plus seulement la vue."
     override val mirrorDark = "Écran noir pendant le miroir"

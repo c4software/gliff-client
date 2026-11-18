@@ -45,6 +45,12 @@ android {
         targetSdk = 36
         versionCode = derivedVersionCode
         versionName = describedVersion.removePrefix("v")
+        // The Tailscale node is built for these three (scripts/build-tunnel.sh).
+        // A device of another architecture could install the app and then
+        // crash on the missing native library.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     // Production signing, from outside the repository: the environment
