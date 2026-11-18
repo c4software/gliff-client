@@ -86,6 +86,12 @@ interface Strings {
     val controlServerDefault: String
     val deviceName: String
     val deviceNameLocked: String
+    val reachedThrough: String
+    val directRoute: String
+    val newTunnelOption: String
+    fun deleteTunnelTitle(name: String): String
+    val deleteTunnelUnused: String
+    fun deleteTunnelUsed(machines: String): String
     val loginLoggedIn: String
     val loginNeedsLogin: String
     val loginExpired: String
@@ -177,6 +183,14 @@ object English : Strings {
     override val controlServerDefault = "tailscale.com"
     override val deviceName = "Device name"
     override val deviceNameLocked = "Fixed since the first login."
+    override val reachedThrough = "Reached through"
+    override val directRoute = "Direct"
+    override val newTunnelOption = "New tunnel…"
+    override fun deleteTunnelTitle(name: String) = "Delete $name?"
+    override val deleteTunnelUnused = "Its Tailscale login on this device is removed."
+    override fun deleteTunnelUsed(machines: String) =
+        "These machines will connect directly instead, and you will be asked to trust their host key again: $machines. " +
+            "The tunnel's Tailscale login on this device is removed."
     override val loginLoggedIn = "Logged in"
     override val loginNeedsLogin = "Needs login"
     override val loginExpired = "Key expired"
@@ -272,6 +286,14 @@ object French : Strings {
     override val controlServerDefault = "tailscale.com"
     override val deviceName = "Nom de l'appareil"
     override val deviceNameLocked = "Fixé depuis la première connexion."
+    override val reachedThrough = "Joint par"
+    override val directRoute = "Direct"
+    override val newTunnelOption = "Nouveau tunnel…"
+    override fun deleteTunnelTitle(name: String) = "Supprimer $name ?"
+    override val deleteTunnelUnused = "Sa connexion Tailscale sur cet appareil est supprimée."
+    override fun deleteTunnelUsed(machines: String) =
+        "Ces machines se connecteront directement, et la clé de leur hôte sera à approuver de nouveau : $machines. " +
+            "La connexion Tailscale du tunnel sur cet appareil est supprimée."
     override val loginLoggedIn = "Connecté"
     override val loginNeedsLogin = "Connexion requise"
     override val loginExpired = "Clé expirée"

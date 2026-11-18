@@ -42,6 +42,24 @@ class MachineTest {
     }
 
     @Test
+    fun anEditForgetsTheTrustedKeyWhenTheTunnelChanges() {
+        val direct = Machine(user = "val", host = "box", hostKey = "SHA256:abc")
+        assertNull(direct.edited("val", "box", 22, true, "", "gliff-server", -1, -1, tunnelId = "t1").hostKey)
+        val tunneled = direct.copy(tunnelId = "t1")
+        assertNull(tunneled.edited("val", "box", 22, true, "", "gliff-server", -1, -1, tunnelId = null).hostKey)
+        assertNull(tunneled.edited("val", "box", 22, true, "", "gliff-server", -1, -1, tunnelId = "t2").hostKey)
+        val kept = tunneled.edited("root", "box", 22, true, "", "gliff-server", -1, -1, tunnelId = "t1")
+        assertEquals("SHA256:abc", kept.hostKey)
+        assertEquals("t1", kept.tunnelId)
+    }
+
+    @Test
+    fun anEditWithoutATunnelKeepsTheMachinesTunnel() {
+        val m = Machine(user = "val", host = "box", tunnelId = "t1")
+        assertEquals("t1", m.edited("root", "box", 22, true, "", "gliff-server", -1, -1).tunnelId)
+    }
+
+    @Test
     fun anEditTrimsWhatWasTypedAndKeepsTheId() {
         val m = Machine(id = "1", user = "val", host = "box")
         assertEquals(

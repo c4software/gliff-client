@@ -1,14 +1,18 @@
 package io.github.c4software.gliff.presentation.tunnels
 
 import io.github.c4software.gliff.data.local.MemoryStore
+import io.github.c4software.gliff.data.local.StoredMachineRepository
 import io.github.c4software.gliff.data.local.StoredTunnelRepository
 import io.github.c4software.gliff.data.tunnel.FakeTunnelNetwork
+import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelRemoval
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -23,10 +27,11 @@ import kotlinx.coroutines.test.setMain
 class TunnelsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val tunnels = StoredTunnelRepository(MemoryStore())
+    private val machines = StoredMachineRepository(MemoryStore())
     private val network = FakeTunnelNetwork(deviceModel = "Pixel 8 Pro")
 
     private fun TestScope.viewModel(): TunnelsViewModel {
-        val viewModel = TunnelsViewModel(tunnels, network)
+        val viewModel = TunnelsViewModel(tunnels, network, TunnelRemoval(machines, tunnels, network))
         backgroundScope.launch(dispatcher) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -95,7 +100,56 @@ class TunnelsViewModelTest {
     }
 
     @Test
-    fun editingATunnelKeepsItsOtherFields() = runTest(dispatcher) {
+    fun deletingATunnelAsksFirstAndListsTheMachinesThatUseIt() = runTest(dispatcher) {
+        val work = Tunnel(id = "w", name = "Work", deviceName = "gliff-a")
+        val home = Tunnel(id = "h", name = "Home", deviceName = "gliff-a")
+        val behindWork = Machine(id = "1", user = "me", host = "a", tunnelId = "w")
+        val behindHome = Machine(id = "2", user = "me", host = "b", tunnelId = "h")
+        val direct = Machine(id = "3", user = "me", host = "c")
+        listOf(behindWork, behindHome, direct).forEach(machines::save)
+        val viewModel = viewModel()
+        listOf(work, home).forEach(viewModel::save)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.deleting)
+        viewModel.askToDelete("w")
+        advanceUntilIdle()
+        assertEquals(TunnelDeletion(work, listOf(behindWork)), viewModel.uiState.value.deleting)
+        // Nothing has changed yet.
+        assertEquals(2, tunnels.tunnels.value.size)
+        assertEquals("w", machines.find("1")?.tunnelId)
+    }
+
+    @Test
+    fun confirmingTheDeletionRemovesTheTunnelAndTurnsItsMachinesDirect() = runTest(dispatcher) {
+        val work = Tunnel(id = "w", name = "Work", deviceName = "gliff-a")
+        machines.save(Machine(id = "1", user = "me", host = "a", hostKey = "SHA256:a", tunnelId = "w"))
+        val viewModel = viewModel()
+        viewModel.save(work)
+        viewModel.askToDelete("w")
+        advanceUntilIdle()
+        viewModel.confirmDelete()
+        advanceUntilIdle()
+        assertEquals(emptyList(), viewModel.uiState.value.tunnels)
+        assertNull(viewModel.uiState.value.deleting)
+        assertEquals(Machine(id = "1", user = "me", host = "a"), machines.find("1"))
+        assertEquals(listOf("w"), network.forgotten)
+    }
+
+    @Test
+    fun cancellingTheDeletionChangesNothing() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.save(Tunnel(id = "w", name = "Work", deviceName = "gliff-a"))
+        viewModel.askToDelete("w")
+        advanceUntilIdle()
+        viewModel.cancelDelete()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.deleting)
+        assertEquals(1, viewModel.uiState.value.tunnels.size)
+        assertEquals(emptyList(), network.forgotten)
+    }
+
+    @Test
+    fun editingATunnelKeepsItsOtherFields()= runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.save(Tunnel(id = "1", name = "Work", deviceName = "gliff-a"))
         viewModel.save(Tunnel(id = "1", name = "Office", controlUrl = "https://hs.example.org", deviceName = "gliff-a"))

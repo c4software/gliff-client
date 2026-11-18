@@ -3,6 +3,8 @@ package io.github.c4software.gliff.presentation.machines
 import io.github.c4software.gliff.data.local.MemoryStore
 import io.github.c4software.gliff.data.local.StoredMachineRepository
 import io.github.c4software.gliff.data.local.StoredSettingsRepository
+import io.github.c4software.gliff.data.local.StoredTunnelRepository
+import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.data.mirror.WebMirror
 import io.github.c4software.gliff.di.AppDispatchers
 import io.github.c4software.gliff.domain.identity.Identity
@@ -89,8 +91,49 @@ class MachinesViewModelTest {
         assertNull(viewModel.uiState.value.mirrorUrls)
     }
 
+    private val tunnels = StoredTunnelRepository(MemoryStore())
+
+    private fun withTunnels() = MachinesViewModel(
+        machines, settings, identity, null, AppDispatchers(main = dispatcher, io = dispatcher),
+        tunnels = tunnels, deviceModel = "Pixel 8",
+    )
+
     @Test
-    fun theKeyIsReadOnceWhenAskedFor() = runTest(dispatcher) {
+    fun thePickerOffersTheTunnelsAndAMachineSavesTheChosenOne() = runTest(dispatcher) {
+        val home = Tunnel(id = "t1", name = "Home", deviceName = "gliff-pixel-8")
+        tunnels.save(home)
+        val viewModel = withTunnels()
+        observe(viewModel)
+        advanceUntilIdle()
+        assertEquals(listOf(home), viewModel.uiState.value.tunnels)
+        val machine = Machine(user = "val", host = "box", tunnelId = home.id)
+        viewModel.save(machine)
+        advanceUntilIdle()
+        assertEquals("t1", viewModel.uiState.value.machines.single().tunnelId)
+    }
+
+    @Test
+    fun aTunnelMadeInTheEditorJoinsThePickerWithTheDeviceNameOfTheModel() = runTest(dispatcher) {
+        val viewModel = withTunnels()
+        observe(viewModel)
+        val made = viewModel.createTunnel("Office", " ")
+        advanceUntilIdle()
+        assertEquals("Office", made.name)
+        assertEquals("gliff-pixel-8", made.deviceName)
+        assertEquals(listOf(made), viewModel.uiState.value.tunnels)
+        assertEquals(made, tunnels.find(made.id))
+    }
+
+    @Test
+    fun withoutTunnelsThePickerIsHidden() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        observe(viewModel)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.tunnels)
+    }
+
+    @Test
+    fun theKeyIsReadOnceWhenAskedFor()= runTest(dispatcher) {
         val viewModel = viewModel()
         observe(viewModel)
         advanceUntilIdle()
