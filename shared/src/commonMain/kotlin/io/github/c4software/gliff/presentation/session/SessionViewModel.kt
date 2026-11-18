@@ -6,6 +6,7 @@ import io.github.c4software.gliff.data.mirror.WebMirror
 import io.github.c4software.gliff.data.session.Sessions
 import io.github.c4software.gliff.data.video.VideoDecoder
 import io.github.c4software.gliff.domain.input.KeyLayout
+import io.github.c4software.gliff.domain.session.SessionError
 import io.github.c4software.gliff.domain.session.SessionState
 import io.github.c4software.gliff.domain.settings.Settings
 import io.github.c4software.gliff.domain.settings.SettingsRepository
@@ -26,7 +27,10 @@ data class SessionUiState(
     val desktopFullScreen: Boolean = false,
     /** A browser watches the web mirror, and this screen is to go dark meanwhile. */
     val darkens: Boolean,
-)
+) {
+    /** The Tunnel the failed session needs logged in, offered as a "log in" action; null when none. */
+    val loginTunnelId: String? get() = ((state as? SessionState.Failed)?.error as? SessionError.TunnelNeedsLogin)?.tunnelId
+}
 
 /**
  * One machine's session, as its window shows it. The session itself belongs

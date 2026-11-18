@@ -51,6 +51,10 @@ interface Strings {
     val machineRemoved: String
     val serverClosed: String
     val retry: String
+    val logIn: String
+    fun tunnelNeedsLogin(tunnel: String): String
+    fun tunnelNameNotFound(tunnel: String, host: String): String
+    fun tunnelPeerUnreachable(tunnel: String, host: String): String
     val back: String
     val sessionEnded: String
     val options: String
@@ -159,6 +163,12 @@ object English : Strings {
     override val machineRemoved = "This machine was removed."
     override val serverClosed = "The server closed the connection."
     override val retry = "Retry"
+    override val logIn = "Log in"
+    override fun tunnelNeedsLogin(tunnel: String) = "$tunnel is logged out of Tailscale. Log in to connect through it."
+    override fun tunnelNameNotFound(tunnel: String, host: String) =
+        "The tailnet of $tunnel has no machine named \"$host\". Check the name in the Tailscale admin console."
+    override fun tunnelPeerUnreachable(tunnel: String, host: String) =
+        "$host did not answer on the tailnet of $tunnel. It may be off or offline."
     override val back = "Back"
     override val sessionEnded = "Session ended"
     override val options = "Options"
@@ -273,6 +283,13 @@ object French : Strings {
     override val machineRemoved = "Cette machine a été supprimée."
     override val serverClosed = "Le serveur a fermé la connexion."
     override val retry = "Réessayer"
+    override val logIn = "Se connecter"
+    override fun tunnelNeedsLogin(tunnel: String) =
+        "$tunnel n'est plus connecté à Tailscale. Connectez-le pour passer par lui."
+    override fun tunnelNameNotFound(tunnel: String, host: String) =
+        "Le tailnet de $tunnel ne connaît aucune machine nommée \"$host\". Vérifiez le nom dans la console d'administration Tailscale."
+    override fun tunnelPeerUnreachable(tunnel: String, host: String) =
+        "$host ne répond pas sur le tailnet de $tunnel. Elle est peut-être éteinte ou hors ligne."
     override val back = "Retour"
     override val sessionEnded = "Session terminée"
     override val options = "Options"
@@ -347,4 +364,7 @@ fun Strings.failure(error: SessionError): String = when (error) {
     SessionError.ServerClosed -> serverClosed
     is SessionError.Incompatible -> error.detail
     is SessionError.Connection -> error.detail
+    is SessionError.TunnelNeedsLogin -> tunnelNeedsLogin(error.tunnel)
+    is SessionError.TunnelNameNotFound -> tunnelNameNotFound(error.tunnel, error.host)
+    is SessionError.TunnelPeerUnreachable -> tunnelPeerUnreachable(error.tunnel, error.host)
 }

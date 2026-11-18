@@ -12,6 +12,10 @@ import (
 // dialTimeout bounds reaching a peer, name lookup included.
 const dialTimeout = 20 * time.Second
 
+// loginSettle is how long Dial waits for a node that just started to say
+// whether it is logged in.
+const loginSettle = 4 * time.Second
+
 // acceptTimeout is how long the loopback port waits for Kotlin to connect.
 var acceptTimeout = 10 * time.Second
 
@@ -30,7 +34,16 @@ func (n *Node) Dial(host string, port int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return bridge(srv.Dial, host, port)
+	// A logged-out node would only hang until the dial timeout.
+	if err := requireLogin(n.State, loginSettle); err != nil {
+		return 0, err
+	}
+	local, err := bridge(srv.Dial, host, port)
+	if err != nil && n.State() == "NeedsLogin" {
+		// The login ended while dialling, e.g. the key expired.
+		return 0, &tagged{tagNeedsLogin, err}
+	}
+	return local, err
 }
 
 type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -42,7 +55,7 @@ func bridge(dial dialFunc, host string, port int) (int, error) {
 	defer cancel()
 	remote, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
-		return 0, err
+		return 0, classify(err)
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

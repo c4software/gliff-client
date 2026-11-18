@@ -17,6 +17,7 @@ import io.github.c4software.gliff.domain.session.remoteMode
 import io.github.c4software.gliff.domain.session.sharperMirror
 import io.github.c4software.gliff.domain.session.zoomStep
 import io.github.c4software.gliff.domain.time.Clock
+import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.proto.ChromaMode
 import io.github.c4software.gliff.proto.ClientCaps
 import io.github.c4software.gliff.proto.ClientMsg
@@ -331,9 +332,22 @@ class SessionController(
             return SessionState.HostKeyPrompt(e.key, previous = e.expected)
         } catch (e: IncompatibleException) {
             return SessionState.Failed(SessionError.Incompatible(e.message.orEmpty()))
+        } catch (e: TunnelDialException) {
+            if (!closed) onFailure(e)
+            return if (closed) SessionState.Closed else SessionState.Failed(tunnelError(e, machine))
         } catch (e: GliffException) {
             if (!closed) onFailure(e)
             return if (closed) SessionState.Closed else SessionState.Failed(SessionError.Connection(e.message ?: e.toString()))
+        }
+    }
+
+    private fun tunnelError(e: TunnelDialException, machine: Machine): SessionError {
+        val tunnelId = machine.tunnelId.orEmpty()
+        val name = tunnelName() ?: tunnelId
+        return when (e) {
+            is TunnelDialException.NeedsLogin -> SessionError.TunnelNeedsLogin(tunnelId, name)
+            is TunnelDialException.NameNotFound -> SessionError.TunnelNameNotFound(name, machine.host)
+            is TunnelDialException.PeerUnreachable -> SessionError.TunnelPeerUnreachable(name, machine.host, e.message.orEmpty())
         }
     }
 

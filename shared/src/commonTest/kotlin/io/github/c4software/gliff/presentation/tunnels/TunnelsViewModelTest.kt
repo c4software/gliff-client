@@ -215,7 +215,19 @@ class TunnelsViewModelTest {
     }
 
     @Test
-    fun anAbandonedBrowserLoginStopsTheNode() = runTest(dispatcher) {
+    fun aSessionCanStartTheBrowserLoginOfItsTunnelById() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        viewModel.loginInBrowser("1")
+        viewModel.loginInBrowser("gone")
+        advanceUntilIdle()
+        assertEquals(BrowserLogin("1", "https://login.tailscale.com/a/abc"), viewModel.uiState.value.browserLogin)
+        assertEquals(listOf("start 1", "browser 1"), network.calls)
+    }
+
+    @Test
+    fun anAbandonedBrowserLoginStopsTheNode()= runTest(dispatcher) {
         val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
         val viewModel = viewModel()
         viewModel.save(work)
