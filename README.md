@@ -77,6 +77,18 @@ Tailscale SSH nothing else is needed. Otherwise, add the app's key to
 to add. Then "Add machine" (`user@host`); the first connection shows the host
 key fingerprint to confirm.
 
+### Tunnels (Tailscale)
+
+A Tunnel joins a tailnet from inside the app, so the phone needs no Tailscale
+app or VPN. Log a Tunnel in with a browser sign-in or an auth key, then pick it
+on a machine. The machine's host is then a tailnet name or `100.x` address.
+
+- Tailscale SSH authorises the connection by the Tunnel's identity: the user
+  who signed in, or the tag of a tagged auth key. The tailnet's ACLs (the
+  `ssh` rules) must let that identity reach the machine as the chosen user.
+- Tailscale SSH opens no PAM session, so `XDG_RUNTIME_DIR` is absent there. The
+  client's `XDG_RUNTIME_DIR` workaround still applies through a Tunnel.
+
 ## Layout
 
 | Path | Content |
@@ -104,6 +116,11 @@ The Android build compiles the Tailscale node (`golib/`, Go) into the app with
 gomobile, so it needs Go and the Android NDK. `mise install` provides Go
 (pinned in `mise.toml`); the NDK comes from `sdkmanager "ndk;27.3.13750724"`.
 Tests of the other modules and the iOS compile need neither.
+
+The node adds about 21 to 23 MB of native code (`libgojni.so`) per CPU
+architecture, about 8 MB once compressed in the APK. A build with several
+architectures grows by that much for each; a split APK or an app bundle gives
+each device only its own.
 
 ## Build: iPhone and iPad
 
@@ -256,6 +273,19 @@ GLIFF_REAL=user@host ./gradlew :shared:desktopTest --tests '*RealServerTest*'
 
 It goes through the system's `ssh`, so the host has to accept it without a
 prompt.
+
+A test against a real tailnet runs only when credentials are given. It logs a
+node in with an auth key, dials the machine through it and checks that an ssh
+server answers:
+
+```sh
+cd golib
+GLIFF_TAILNET_AUTHKEY=tskey-auth-... GLIFF_TAILNET_HOST=machine[:port] \
+  go test ./tunnel -run RealTailnet -v
+```
+
+`GLIFF_TAILNET_CONTROL_URL` points it at another control server. Without the
+two variables the test is skipped.
 
 ## Probe (no device needed)
 
