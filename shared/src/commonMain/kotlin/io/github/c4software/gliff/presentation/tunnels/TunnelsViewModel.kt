@@ -10,6 +10,7 @@ import io.github.c4software.gliff.domain.tunnel.TunnelRemoval
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.presentation.UiStateSharing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -39,7 +40,12 @@ data class TunnelsUiState(
     /** The ids of the Tunnels with a login under way. */
     val loggingIn: Set<String> = emptySet(),
     val loginFailure: LoginFailure? = null,
+    /** A login URL the app has yet to open in the browser. */
+    val browserLogin: BrowserLogin? = null,
 )
+
+/** The URL to approve in a browser to log the Tunnel with this id in. */
+data class BrowserLogin(val tunnelId: String, val url: String)
 
 class TunnelsViewModel(
     private val tunnels: TunnelRepository,
@@ -50,17 +56,22 @@ class TunnelsViewModel(
     private val deleting = MutableStateFlow<TunnelDeletion?>(null)
     private val loggingIn = MutableStateFlow<Set<String>>(emptySet())
     private val loginFailure = MutableStateFlow<LoginFailure?>(null)
+    private val browserLogin = MutableStateFlow<BrowserLogin?>(null)
+    private val browserLogins = mutableMapOf<String, Job>()
 
     val uiState: StateFlow<TunnelsUiState> =
-        combine(tunnels.tunnels, network.loginStates, deleting, loggingIn, loginFailure) { all, states, pending, busy, failure ->
-            TunnelsUiState(
-                all.map { TunnelItem(it, states[it.id] ?: LoginState.NeedsLogin) },
-                newTunnel,
-                pending,
-                busy,
-                failure,
-            )
-        }.stateIn(
+        combine(
+            combine(tunnels.tunnels, network.loginStates, deleting, loggingIn, loginFailure) { all, states, pending, busy, failure ->
+                TunnelsUiState(
+                    all.map { TunnelItem(it, states[it.id] ?: LoginState.NeedsLogin) },
+                    newTunnel,
+                    pending,
+                    busy,
+                    failure,
+                )
+            },
+            browserLogin,
+        ) { state, browser -> state.copy(browserLogin = browser) }.stateIn(
             viewModelScope,
             UiStateSharing,
             TunnelsUiState(newTunnel = newTunnel),
@@ -88,6 +99,78 @@ class TunnelsViewModel(
             } finally {
                 withContext(NonCancellable) { network.stop(tunnel.id) }
                 loggingIn.update { it - tunnel.id }
+            }
+        }
+    }
+
+    /**
+     * Log `tunnel` in by approving a URL in the browser. The URL shows in
+     * [TunnelsUiState.browserLogin]; the node runs until the login is approved
+     * or abandoned with [cancelBrowserLogin], and stops either way.
+     */
+    fun loginInBrowser(tunnel: Tunnel) {
+        if (tunnel.id in loggingIn.value) return
+        loginFailure.value = null
+        loggingIn.update { it + tunnel.id }
+        browserLogins[tunnel.id] = viewModelScope.launch {
+            try {
+                network.start(tunnel)
+                network.loginInBrowser(tunnel).collect { url -> browserLogin.value = BrowserLogin(tunnel.id, url) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
+            } finally {
+                withContext(NonCancellable) { network.stop(tunnel.id) }
+                browserLogins.remove(tunnel.id)
+                if (browserLogin.value?.tunnelId == tunnel.id) browserLogin.value = null
+                loggingIn.update { it - tunnel.id }
+            }
+        }
+    }
+
+    /** The app has opened the login URL; it need not be offered again. */
+    fun browserLoginOpened() {
+        browserLogin.value = null
+    }
+
+    /** Give up on the browser login of the Tunnel with this id. */
+    fun cancelBrowserLogin(tunnelId: String) {
+        browserLogins[tunnelId]?.cancel()
+    }
+
+    /** Remove this device from the tailnet of `tunnel`; the Tunnel then needs login. */
+    fun logout(tunnel: Tunnel) {
+        if (tunnel.id in loggingIn.value) return
+        loginFailure.value = null
+        loggingIn.update { it + tunnel.id }
+        viewModelScope.launch {
+            try {
+                network.start(tunnel)
+                network.logout(tunnel)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
+            } finally {
+                withContext(NonCancellable) { network.stop(tunnel.id) }
+                loggingIn.update { it - tunnel.id }
+            }
+        }
+    }
+
+    /** Read the live login state of every Tunnel, which shows an expired key. */
+    fun refresh() {
+        viewModelScope.launch {
+            for (tunnel in tunnels.tunnels.value) {
+                if (tunnel.id in loggingIn.value) continue
+                try {
+                    network.refresh(tunnel)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The state stays what it was.
+                }
             }
         }
     }

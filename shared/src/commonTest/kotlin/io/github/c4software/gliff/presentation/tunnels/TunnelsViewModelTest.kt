@@ -178,6 +178,73 @@ class TunnelsViewModelTest {
     }
 
     @Test
+    fun aBrowserLoginExposesTheUrlAndTheTunnelTurnsLoggedInOnceItIsApproved() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        viewModel.loginInBrowser(work)
+        advanceUntilIdle()
+        assertEquals(BrowserLogin("1", "https://login.tailscale.com/a/abc"), viewModel.uiState.value.browserLogin)
+        assertEquals(setOf("1"), viewModel.uiState.value.loggingIn)
+        assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
+        network.approval.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "browser 1", "stop 1"), network.calls)
+        assertEquals(LoginState.LoggedIn, viewModel.uiState.value.tunnels.single().login)
+        assertNull(viewModel.uiState.value.browserLogin)
+        assertEquals(emptySet(), viewModel.uiState.value.loggingIn)
+    }
+
+    @Test
+    fun anAbandonedBrowserLoginStopsTheNode() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        viewModel.loginInBrowser(work)
+        advanceUntilIdle()
+        viewModel.cancelBrowserLogin("1")
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "browser 1", "stop 1"), network.calls)
+        assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
+        assertNull(viewModel.uiState.value.browserLogin)
+        assertEquals(emptySet(), viewModel.uiState.value.loggingIn)
+    }
+
+    @Test
+    fun anExpiredTunnelLogsInAgainInTheBrowser() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        network.report("1", LoginState.Expired)
+        network.approval.complete(Unit)
+        viewModel.loginInBrowser(work)
+        advanceUntilIdle()
+        assertEquals(LoginState.LoggedIn, viewModel.uiState.value.tunnels.single().login)
+    }
+
+    @Test
+    fun loggingOutLeavesTheTunnelNeedingLoginAndStopsTheNode() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        network.report("1", LoginState.LoggedIn)
+        advanceUntilIdle()
+        viewModel.logout(work)
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "logout 1", "stop 1"), network.calls)
+        assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
+    }
+
+    @Test
+    fun refreshingAsksTheNetworkAboutEachTunnel() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        listOf("1", "2").forEach { viewModel.save(Tunnel(id = it, name = it, deviceName = "gliff-$it")) }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("refresh 1", "refresh 2"), network.calls)
+    }
+
+    @Test
     fun aBlankAuthKeyIsNotSent() = runTest(dispatcher) {
         val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
         val viewModel = viewModel()
