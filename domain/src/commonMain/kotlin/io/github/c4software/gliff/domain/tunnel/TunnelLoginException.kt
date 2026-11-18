@@ -11,6 +11,9 @@ sealed class TunnelLoginException(detail: String) : Exception(detail) {
     /** The login did not complete: the tailnet refused the key, or did not answer in time. */
     class Incomplete(detail: String) : TunnelLoginException(detail)
 
+    /** The node was stopped under the login: the screen was left, or the Tunnel deleted. */
+    class NodeStopped : TunnelLoginException("the node is not running")
+
     /** Anything else the node or the platform said. */
     class Other(detail: String) : TunnelLoginException(detail)
 

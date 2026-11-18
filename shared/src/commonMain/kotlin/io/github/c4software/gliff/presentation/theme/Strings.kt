@@ -113,6 +113,7 @@ interface Strings {
     val logoutExplain: String
     val loginFailedEmptyKey: String
     val loginFailedIncomplete: String
+    val loginFailedNodeStopped: String
     val authKey: String
     val loggingIn: String
     fun loginWithKeyTitle(tunnel: String): String
@@ -237,6 +238,7 @@ object English : Strings {
     override val logoutExplain = "This device leaves the tailnet. The tunnel then needs a new login."
     override val loginFailedEmptyKey = "The auth key is empty."
     override val loginFailedIncomplete = "Tailscale did not accept the login. The key may be wrong, used up or expired."
+    override val loginFailedNodeStopped = "The connection to Tailscale was stopped before the login ended. Try again."
     override val authKey = "Auth key"
     override val loggingIn = "Logging in…"
     override fun loginWithKeyTitle(tunnel: String) = "Log in $tunnel"
@@ -366,6 +368,7 @@ object French : Strings {
     override val logoutExplain = "Cet appareil quitte le tailnet. Le tunnel demandera alors une nouvelle connexion."
     override val loginFailedEmptyKey = "La clé d'authentification est vide."
     override val loginFailedIncomplete = "Tailscale n'a pas accepté la connexion. La clé est peut-être erronée, épuisée ou expirée."
+    override val loginFailedNodeStopped = "La connexion à Tailscale s'est arrêtée avant la fin. Réessayez."
     override val authKey = "Clé d'authentification"
     override val loggingIn = "Connexion…"
     override fun loginWithKeyTitle(tunnel: String) = "Connecter $tunnel"
@@ -397,6 +400,7 @@ fun Strings.failure(error: SessionError): String = when (error) {
 /** What to say of a login that did not work; what the node said follows as it is. */
 fun Strings.loginFailure(error: TunnelLoginException): String = when (error) {
     is TunnelLoginException.EmptyAuthKey -> loginFailedEmptyKey
+    is TunnelLoginException.NodeStopped -> loginFailedNodeStopped
     is TunnelLoginException.Incomplete -> "$loginFailedIncomplete\n${error.message}"
     is TunnelLoginException.Other -> error.message.orEmpty()
 }

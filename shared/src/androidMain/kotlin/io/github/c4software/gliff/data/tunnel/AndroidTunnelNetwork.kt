@@ -88,7 +88,7 @@ class AndroidTunnelNetwork(
     }
 
     override suspend fun loginWithKey(tunnel: Tunnel, authKey: String) {
-        val node = lock.withLock { nodes[tunnel.id] } ?: throw TunnelLoginException.Other("the node is not running")
+        val node = lock.withLock { nodes[tunnel.id] } ?: throw TunnelLoginException.NodeStopped()
         withContext(io) {
             try {
                 node.loginWithKey(authKey)
@@ -107,7 +107,7 @@ class AndroidTunnelNetwork(
     override fun loginInBrowser(tunnel: Tunnel): Flow<String> = callbackFlow {
         val node = lock.withLock { nodes[tunnel.id] }
         if (node == null) {
-            close(TunnelLoginException.Other("the node is not running"))
+            close(TunnelLoginException.NodeStopped())
             return@callbackFlow
         }
         val login = launch(io) {
@@ -126,7 +126,7 @@ class AndroidTunnelNetwork(
     }
 
     override suspend fun logout(tunnel: Tunnel) {
-        val node = lock.withLock { nodes[tunnel.id] } ?: throw TunnelLoginException.Other("the node is not running")
+        val node = lock.withLock { nodes[tunnel.id] } ?: throw TunnelLoginException.NodeStopped()
         withContext(io) {
             node.logout()
             loginMarker(tunnel.id).delete()

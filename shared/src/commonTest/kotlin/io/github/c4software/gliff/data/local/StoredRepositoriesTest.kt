@@ -91,6 +91,37 @@ class StoredRepositoriesTest {
     }
 
     @Test
+    fun theTunnelsAreWrittenInTheFormatTheFirstReleaseFreezes() {
+        val store = MemoryStore()
+        val repo = StoredTunnelRepository(store)
+        repo.save(Tunnel(id = "1", name = "Work", deviceName = "gliff-pixel"))
+        repo.save(Tunnel(id = "2", name = "Home", controlUrl = "https://hs.example.org", deviceName = "gliff-pixel-2"))
+        assertEquals(
+            """[{"id":"1","name":"Work","deviceName":"gliff-pixel"},""" +
+                """{"id":"2","name":"Home","controlUrl":"https://hs.example.org","deviceName":"gliff-pixel-2"}]""",
+            store.values["tunnels"],
+        )
+        // Read back as written, with and without the control server.
+        assertEquals(
+            listOf(
+                Tunnel(id = "1", name = "Work", deviceName = "gliff-pixel"),
+                Tunnel(id = "2", name = "Home", controlUrl = "https://hs.example.org", deviceName = "gliff-pixel-2"),
+            ),
+            StoredTunnelRepository(store).tunnels.value,
+        )
+    }
+
+    @Test
+    fun aMachinesTunnelIsWrittenAsTunnelId() {
+        val store = MemoryStore()
+        StoredMachineRepository(store).save(Machine(id = "1", user = "val", host = "box", tunnelId = "t1"))
+        assertEquals(
+            """[{"id":"1","user":"val","host":"box","tunnelId":"t1"}]""",
+            store.values["machines"],
+        )
+    }
+
+    @Test
     fun settingsAreKeptAndSurviveNewFields() {
         val store = MemoryStore()
         assertEquals(Settings(), StoredSettingsRepository(store).settings.value)

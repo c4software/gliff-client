@@ -178,8 +178,8 @@ Two stores, without overlap:
 
 ### 5.1 The stored format is frozen
 
-The machines and the options are stored as JSON, through
-`MachineRecord` and `SettingsRecord`: the domain models carry no
+The machines, the tunnels and the options are stored as JSON, through
+`MachineRecord`, `TunnelRecord` and `SettingsRecord`: the domain models carry no
 serialization annotation, and a persistence detail cannot shape them.
 
 The records' field names and defaults are **those of the versions already
@@ -239,6 +239,11 @@ Android has one activity per screen: `MainActivity` for the machines,
 sit side by side in desktop mode. iOS has one window per machine on an iPad,
 or one window for everything on a phone: `App` switches between the
 machines and the session that was opened.
+
+The Tailscale tunnels screen is not an activity. It is a sub-screen of the
+machines list (`MachinesScreen`) and, when a session fails because its tunnel
+is logged out, of the session window (`SessionRoute`): the login happens where
+the user already is, and does not leave the session's task.
 
 ---
 
