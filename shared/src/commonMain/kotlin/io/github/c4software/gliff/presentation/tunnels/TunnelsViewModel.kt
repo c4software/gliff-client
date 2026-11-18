@@ -128,6 +128,11 @@ class TunnelsViewModel(
         }
     }
 
+    /** [loginInBrowser] for the Tunnel with this id, if it still exists. */
+    fun loginInBrowser(tunnelId: String) {
+        tunnels.find(tunnelId)?.let(::loginInBrowser)
+    }
+
     /** The app has opened the login URL; it need not be offered again. */
     fun browserLoginOpened() {
         browserLogin.value = null

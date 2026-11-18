@@ -3,6 +3,7 @@ package io.github.c4software.gliff.data.session
 import io.github.c4software.gliff.data.security.AndroidIdentity
 import io.github.c4software.gliff.data.tunnel.LoopbackSocketFactory
 import io.github.c4software.gliff.domain.machine.Machine
+import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.transport.Ssh
@@ -35,6 +36,15 @@ class SshConnector(
         val id = machine.tunnelId ?: return null
         val tunnel = tunnels.find(id) ?: throw TransportException("The Tunnel of this machine no longer exists")
         // Blocks this connecting thread, which is what a connect does anyway.
-        return LoopbackSocketFactory(runBlocking { network.dial(tunnel, machine.host, machine.port) })
+        // Failures the user can act on pass as they are; the session says why and offers the fix.
+        // There is no fallback to a Direct connection: a Tunnel Machine reaches its host only through it.
+        val port = try {
+            runBlocking { network.dial(tunnel, machine.host, machine.port) }
+        } catch (e: TunnelDialException) {
+            throw e
+        } catch (e: Exception) {
+            throw TransportException(e.message ?: e.toString())
+        }
+        return LoopbackSocketFactory(port)
     }
 }

@@ -62,8 +62,12 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
     /** What `dial` returns, and what it was asked: "dial 1 pi:22". */
     var dialPort = 40_000
 
+    /** When set, `dial` fails with it. */
+    var dialFailure: Throwable? = null
+
     override suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int {
         calls += "dial ${tunnel.id} $host:$port"
+        dialFailure?.let { throw it }
         return dialPort
     }
 

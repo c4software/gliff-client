@@ -62,6 +62,21 @@ sealed interface SessionError {
         override val incompatible get() = true
     }
 
+    /** The Tunnel the machine goes through is logged out or its key expired; logging in fixes it. */
+    data class TunnelNeedsLogin(val tunnelId: String, val tunnel: String) : SessionError {
+        override val incompatible get() = false
+    }
+
+    /** The Tunnel is logged in but its tailnet does not know the machine's name. */
+    data class TunnelNameNotFound(val tunnel: String, val host: String) : SessionError {
+        override val incompatible get() = false
+    }
+
+    /** The Tunnel's tailnet knows the machine but it does not answer. */
+    data class TunnelPeerUnreachable(val tunnel: String, val host: String, val detail: String) : SessionError {
+        override val incompatible get() = false
+    }
+
     /** The connection could not be made, or broke. */
     data class Connection(val detail: String) : SessionError {
         override val incompatible get() = false

@@ -51,9 +51,12 @@ import org.koin.compose.viewmodel.koinViewModel
 fun TunnelsRoute(
     onBack: () -> Unit,
     strings: Strings = rememberStrings(),
+    /** The id of a Tunnel to log in as soon as the screen opens, when a session sent the user here. */
+    login: String? = null,
     viewModel: TunnelsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(login) { login?.let(viewModel::loginInBrowser) }
     TunnelsContent(
         state, strings, onBack,
         onSave = viewModel::save,

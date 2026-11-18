@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import io.github.c4software.gliff.domain.session.SessionError
+import io.github.c4software.gliff.presentation.tunnels.TunnelsRoute
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -147,6 +149,19 @@ fun SessionRoute(
 ) {
     val ui by viewModel.uiState.collectAsState()
     val density = LocalDensity.current.density
+    // The Tailscale screen takes the window while the Tunnel logs in; back returns, and the session tries again.
+    var loggingIn by rememberSaveable { mutableStateOf<String?>(null) }
+    loggingIn?.let { tunnelId ->
+        TunnelsRoute(
+            onBack = {
+                loggingIn = null
+                viewModel.retry()
+            },
+            strings = strings,
+            login = tunnelId,
+        )
+        return
+    }
     SessionContent(
         state = ui.state,
         address = ui.address,
@@ -155,6 +170,7 @@ fun SessionRoute(
         onMagnified = viewModel::onMagnified,
         onAcceptHostKey = viewModel::acceptHostKey,
         onRetry = viewModel::retry,
+        onLogIn = ui.loginTunnelId?.let { id -> { loggingIn = id } },
         onBack = onBack,
         onClose = onClose,
         route = ui.route,
@@ -182,6 +198,8 @@ fun SessionContent(
     onMagnified: (zoom: Float) -> Unit = {},
     onAcceptHostKey: () -> Unit,
     onRetry: () -> Unit,
+    /** Starts the login of the Tunnel a failed session needs; null where there is no such screen. */
+    onLogIn: (() -> Unit)? = null,
     onBack: () -> Unit,
     turns: Boolean = false,
     onLandscape: (Boolean) -> Unit = {},
@@ -410,7 +428,12 @@ fun SessionContent(
                     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = onBack) { Text(strings.back) }
                         // Another attempt cannot fix a version mismatch.
-                        if (!state.error.incompatible) Button(onClick = onRetry) { Text(strings.retry) }
+                        if (state.error is SessionError.TunnelNeedsLogin && onLogIn != null) {
+                            // Retrying cannot work until the Tunnel is logged in.
+                            Button(onClick = onLogIn) { Text(strings.logIn) }
+                        } else if (!state.error.incompatible) {
+                            Button(onClick = onRetry) { Text(strings.retry) }
+                        }
                     }
                 }
             }

@@ -5,9 +5,11 @@ import android.os.Build
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.tunnel.Node
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -155,7 +157,14 @@ class AndroidTunnelNetwork(
         // Only fetching the node holds the lock: a dial can take a while, and
         // starting or stopping other nodes must not wait for it.
         val node = lock.withLock { nodeOf(tunnel) }
-        return withContext(io) { node.dial(host, port.toLong()).toInt() }
+        return try {
+            withContext(io) { node.dial(host, port.toLong()).toInt() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The node tags the failures the user can act on; anything else stays as it came.
+            throw TunnelDialException.fromNode(e.message) ?: e
+        }
     }
 
     /** Polled: a node only reports a snapshot of its paths. A peer not talked to yet shows [Route.Unknown]. */
