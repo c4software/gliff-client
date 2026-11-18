@@ -163,6 +163,9 @@ func (n *Node) startLocked(authKey string) error {
 	if err := os.MkdirAll(n.dir, 0o700); err != nil {
 		return err
 	}
+	if err := useLogsDirBeside(n.dir); err != nil {
+		return err
+	}
 	srv := &tsnet.Server{
 		Dir:        n.dir,
 		Hostname:   n.hostname,
