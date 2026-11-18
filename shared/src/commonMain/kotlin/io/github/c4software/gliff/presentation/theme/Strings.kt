@@ -86,6 +86,9 @@ interface Strings {
     val controlServerDefault: String
     val deviceName: String
     val deviceNameLocked: String
+    val reachedThrough: String
+    val directRoute: String
+    val newTunnelOption: String
     val loginLoggedIn: String
     val loginNeedsLogin: String
     val loginExpired: String
@@ -177,6 +180,9 @@ object English : Strings {
     override val controlServerDefault = "tailscale.com"
     override val deviceName = "Device name"
     override val deviceNameLocked = "Fixed since the first login."
+    override val reachedThrough = "Reached through"
+    override val directRoute = "Direct"
+    override val newTunnelOption = "New tunnel…"
     override val loginLoggedIn = "Logged in"
     override val loginNeedsLogin = "Needs login"
     override val loginExpired = "Key expired"
@@ -272,6 +278,9 @@ object French : Strings {
     override val controlServerDefault = "tailscale.com"
     override val deviceName = "Nom de l'appareil"
     override val deviceNameLocked = "Fixé depuis la première connexion."
+    override val reachedThrough = "Joint par"
+    override val directRoute = "Direct"
+    override val newTunnelOption = "Nouveau tunnel…"
     override val loginLoggedIn = "Connecté"
     override val loginNeedsLogin = "Connexion requise"
     override val loginExpired = "Clé expirée"

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -70,6 +71,7 @@ import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.presentation.settings.ResolutionPicker
 import io.github.c4software.gliff.presentation.settings.SettingsDialog
 import io.github.c4software.gliff.presentation.theme.Strings
+import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.presentation.tunnels.TunnelsRoute
 import io.github.c4software.gliff.presentation.theme.rememberStrings
 import kotlinx.coroutines.flow.Flow
@@ -125,6 +127,7 @@ fun MachinesRoute(
         onClone = { cloning = it },
         previews = state.previews,
         open = state.open,
+        tunnels = state.tunnels.orEmpty(),
         onShowKey = {
             viewModel.loadKey()
             showKey = true
@@ -149,6 +152,8 @@ fun MachinesRoute(
             initial = editing ?: clone?.let { remember(it) { it.copy(id = Machine.newId()) } },
             strings = strings,
             title = if (clone != null) strings.cloneMachine else null,
+            tunnels = state.tunnels,
+            onCreateTunnel = viewModel::createTunnel,
             onDismiss = {
                 adding = false
                 editing = null
@@ -183,6 +188,8 @@ fun MachinesContent(
     previews: Map<String, ImageBitmap> = emptyMap(),
     /** The machines whose session is open. */
     open: Set<String> = emptySet(),
+    /** The saved Tunnels, so a tile can name its own. */
+    tunnels: List<Tunnel> = emptyList(),
 ) {
     Scaffold(
         topBar = {
@@ -222,7 +229,8 @@ fun MachinesContent(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(machines, key = { it.id }) { machine ->
-                    MachineTile(machine, previews[machine.id], machine.id in open, strings, onOpen, onEdit, onClone, onDelete)
+                    val tunnelName = machine.tunnelId?.let { id -> tunnels.firstOrNull { it.id == id }?.name }
+                    MachineTile(machine, tunnelName, previews[machine.id], machine.id in open, strings, onOpen, onEdit, onClone, onDelete)
                 }
             }
         }
@@ -236,6 +244,7 @@ fun MachinesContent(
 @Composable
 private fun MachineTile(
     machine: Machine,
+    tunnelName: String?,
     preview: ImageBitmap?,
     open: Boolean,
     strings: Strings,
@@ -306,6 +315,15 @@ private fun MachineTile(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (tunnelName != null) {
+                    Text(
+                        tunnelName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Box {
                 TextButton(onClick = { menu = true }) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
@@ -345,7 +363,15 @@ fun MachineDialog(
     onSave: (Machine) -> Unit,
     /** Instead of adding or editing, as the dialog would say from `initial`. */
     title: String? = null,
+    /** The Tunnels the picker lists after Direct; null hides the picker. */
+    tunnels: List<Tunnel>? = null,
+    /** Makes and saves a Tunnel from its name and control server; null hides the picker. */
+    onCreateTunnel: ((name: String, controlUrl: String) -> Tunnel)? = null,
 ) {
+    var tunnelId by remember { mutableStateOf(initial?.tunnelId) }
+    var newTunnel by remember { mutableStateOf(false) }
+    var tunnelName by remember { mutableStateOf("") }
+    var controlUrl by remember { mutableStateOf("") }
     var address by remember { mutableStateOf(initial?.address ?: "") }
     var headless by remember { mutableStateOf(initial?.headless ?: true) }
     var output by remember { mutableStateOf(initial?.output ?: "") }
@@ -381,6 +407,49 @@ fun MachineDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (tunnels != null && onCreateTunnel != null) {
+                    // Hidden where the platform has no Tunnels.
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(strings.reachedThrough, style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(tunnelId == null && !newTunnel, onClick = {
+                                tunnelId = null
+                                newTunnel = false
+                            }, label = { Text(strings.directRoute) })
+                            tunnels.forEach { tunnel ->
+                                FilterChip(tunnelId == tunnel.id && !newTunnel, onClick = {
+                                    tunnelId = tunnel.id
+                                    newTunnel = false
+                                }, label = { Text(tunnel.name) })
+                            }
+                            FilterChip(newTunnel, onClick = { newTunnel = true }, label = { Text(strings.newTunnelOption) })
+                        }
+                        if (newTunnel) {
+                            OutlinedTextField(
+                                value = tunnelName,
+                                onValueChange = { tunnelName = it },
+                                label = { Text(strings.tunnelName) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = controlUrl,
+                                onValueChange = { controlUrl = it },
+                                label = { Text(strings.controlServer) },
+                                placeholder = { Text(strings.controlServerDefault) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextButton(enabled = tunnelName.isNotBlank(), onClick = {
+                                tunnelId = onCreateTunnel(tunnelName, controlUrl).id
+                                newTunnel = false
+                                tunnelName = ""
+                                controlUrl = ""
+                            }) { Text(strings.save) }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(headless, onClick = { headless = true }, label = { Text(strings.privateScreen) })
                     FilterChip(!headless, onClick = { headless = false }, label = { Text(strings.mirror) })
@@ -418,7 +487,7 @@ fun MachineDialog(
                     return@TextButton
                 }
                 val base = initial ?: Machine(user = user, host = host)
-                onSave(base.edited(user, host, port, headless, output, serverBin, forced.first, forced.second))
+                onSave(base.edited(user, host, port, headless, output, serverBin, forced.first, forced.second, tunnelId))
             }) { Text(strings.save) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },

@@ -81,6 +81,16 @@ class StoredRepositoriesTest {
     }
 
     @Test
+    fun aMachinesTunnelSurvivesASaveAndAMachineWithoutOneIsDirect() {
+        val store = MemoryStore()
+        val machine = Machine(id = "1", user = "val", host = "box", tunnelId = "t1")
+        StoredMachineRepository(store).save(machine)
+        assertEquals(listOf(machine), StoredMachineRepository(store).machines.value)
+        store.set("machines", """[{"id":"2","user":"root","host":"tour"}]""")
+        assertNull(StoredMachineRepository(store).machines.value.single().tunnelId)
+    }
+
+    @Test
     fun settingsAreKeptAndSurviveNewFields() {
         val store = MemoryStore()
         assertEquals(Settings(), StoredSettingsRepository(store).settings.value)
