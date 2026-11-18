@@ -33,4 +33,10 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
     override suspend fun stop(tunnelId: String) {
         stopped += tunnelId
     }
+
+    val forgotten = mutableListOf<String>()
+
+    override suspend fun forget(tunnelId: String) {
+        forgotten += tunnelId
+    }
 }

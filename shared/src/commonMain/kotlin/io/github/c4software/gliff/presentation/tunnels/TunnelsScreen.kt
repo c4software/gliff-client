@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +51,13 @@ fun TunnelsRoute(
     viewModel: TunnelsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
-    TunnelsContent(state, strings, onBack, onSave = viewModel::save)
+    TunnelsContent(
+        state, strings, onBack,
+        onSave = viewModel::save,
+        onDelete = viewModel::askToDelete,
+        onConfirmDelete = viewModel::confirmDelete,
+        onCancelDelete = viewModel::cancelDelete,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +67,9 @@ fun TunnelsContent(
     strings: Strings,
     onBack: () -> Unit,
     onSave: (Tunnel) -> Unit,
+    onDelete: (String) -> Unit = {},
+    onConfirmDelete: () -> Unit = {},
+    onCancelDelete: () -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<TunnelItem?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -122,6 +132,26 @@ fun TunnelsContent(
                 onSave(it)
                 editing = null
             },
+            onDelete = {
+                onDelete(item.tunnel.id)
+                editing = null
+            },
+        )
+    }
+    state.deleting?.let { deletion ->
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text(strings.deleteTunnelTitle(deletion.tunnel.name)) },
+            text = {
+                Text(
+                    if (deletion.machines.isEmpty()) strings.deleteTunnelUnused
+                    else strings.deleteTunnelUsed(deletion.machines.joinToString(", ") { it.address }),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete) { Text(strings.delete, color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = onCancelDelete) { Text(strings.cancel) } },
         )
     }
 }
@@ -158,6 +188,7 @@ private fun TunnelDialog(
     strings: Strings,
     onDismiss: () -> Unit,
     onSave: (Tunnel) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val initial = item.tunnel
     var name by remember { mutableStateOf(initial.name) }
@@ -208,6 +239,13 @@ private fun TunnelDialog(
                 onSave(initial.copy(name = name.trim(), controlUrl = controlUrl.trim(), deviceName = deviceName.trim()))
             }) { Text(strings.save) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) { Text(strings.delete, color = MaterialTheme.colorScheme.error) }
+                }
+                TextButton(onClick = onDismiss) { Text(strings.cancel) }
+            }
+        },
     )
 }
