@@ -1,0 +1,73 @@
+package tunnel
+
+import (
+	"context"
+	"io"
+	"net"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// dialTimeout bounds reaching a peer, name lookup included.
+const dialTimeout = 20 * time.Second
+
+// acceptTimeout is how long the loopback port waits for Kotlin to connect.
+var acceptTimeout = 10 * time.Second
+
+// Dial connects the node to host:port inside its tailnet, resolving host with
+// the tailnet's names (MagicDNS short and full names, or a 100.x address), and
+// returns a port on 127.0.0.1. The first connection made to that port is the
+// tailnet connection; no one else gets it. Starts the node if it is stopped.
+//
+// Dialling first keeps failures at this call, where Kotlin can read them,
+// instead of showing up as a socket that closes.
+func (n *Node) Dial(host string, port int) (int, error) {
+	n.mu.Lock()
+	err := n.startLocked("")
+	srv := n.srv
+	n.mu.Unlock()
+	if err != nil {
+		return 0, err
+	}
+	return bridge(srv.Dial, host, port)
+}
+
+type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
+
+// bridge dials host:port with dial and offers the connection on a loopback
+// port, for one connection and for acceptTimeout.
+func bridge(dial dialFunc, host string, port int) (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+	defer cancel()
+	remote, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return 0, err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		remote.Close()
+		return 0, err
+	}
+	timeout := acceptTimeout
+	go func() {
+		ln.(*net.TCPListener).SetDeadline(time.Now().Add(timeout))
+		local, err := ln.Accept()
+		ln.Close()
+		if err != nil {
+			remote.Close()
+			return
+		}
+		pipe(local, remote)
+	}()
+	return ln.Addr().(*net.TCPAddr).Port, nil
+}
+
+// pipe copies both ways until either side ends, then closes both.
+func pipe(a, b net.Conn) {
+	var once sync.Once
+	closeBoth := func() { a.Close(); b.Close() }
+	go func() { io.Copy(a, b); once.Do(closeBoth) }()
+	io.Copy(b, a)
+	once.Do(closeBoth)
+}

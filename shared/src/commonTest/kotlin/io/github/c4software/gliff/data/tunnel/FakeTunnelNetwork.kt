@@ -41,6 +41,14 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
 
     override suspend fun logout(tunnel: Tunnel) = report(tunnel.id, LoginState.NeedsLogin)
 
+    /** What `dial` returns, and what it was asked: "dial 1 pi:22". */
+    var dialPort = 40_000
+
+    override suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int {
+        calls += "dial ${tunnel.id} $host:$port"
+        return dialPort
+    }
+
     override suspend fun stop(tunnelId: String) {
         stopped += tunnelId
         calls += "stop $tunnelId"
