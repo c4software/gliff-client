@@ -3,6 +3,7 @@ package io.github.c4software.gliff.data.tunnel
 import android.content.Context
 import android.os.Build
 import io.github.c4software.gliff.domain.tunnel.LoginState
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
@@ -13,6 +14,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
@@ -163,6 +167,21 @@ class AndroidTunnelNetwork(
         }
     }
 
+    /** Polled: a node only reports a snapshot of its paths. A peer not talked to yet shows [Route.Unknown]. */
+    override fun route(tunnel: Tunnel, host: String): Flow<Route> = flow {
+        val node = lock.withLock { nodeOf(tunnel) }
+        while (true) {
+            emit(withContext(io) { node.route(host) }.toRoute())
+            delay(ROUTE_POLL_MS)
+        }
+    }.distinctUntilChanged()
+
+    private fun String.toRoute() = when (this) {
+        "PeerToPeer" -> Route.PeerToPeer
+        "Relayed" -> Route.Relayed
+        else -> Route.Unknown
+    }
+
     override suspend fun stop(tunnelId: String) {
         lock.withLock {
             val node = nodes.remove(tunnelId) ?: return
@@ -178,6 +197,7 @@ class AndroidTunnelNetwork(
 
     private companion object {
         const val LOGIN_MARKER = "gliff-login"
+        const val ROUTE_POLL_MS = 2000L
         const val REFRESH_POLLS = 8
         const val REFRESH_POLL_MS = 1000L
     }

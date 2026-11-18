@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.intl.Locale
 import io.github.c4software.gliff.domain.session.SessionError
+import io.github.c4software.gliff.domain.tunnel.Route
 
 /** Every text the screens show. */
 interface Strings {
@@ -39,6 +40,9 @@ interface Strings {
     val keyExplain: String
     val keyLoading: String
     fun connecting(address: String, tunnel: String?): String
+
+    /** How a session through a Tunnel reaches its machine. */
+    fun route(route: Route): String
     val hostKeyTitle: String
     fun hostKeyExplain(address: String): String
     val hostKeyChangedTitle: String
@@ -147,6 +151,11 @@ object English : Strings {
     override val keyLoading = "Creating the key…"
     override fun connecting(address: String, tunnel: String?) =
         if (tunnel == null) "Connecting to $address…" else "Connecting to $address through $tunnel…"
+    override fun route(route: Route) = when (route) {
+        Route.PeerToPeer -> "Peer-to-peer"
+        Route.Relayed -> "Relayed"
+        Route.Unknown -> "Finding the route…"
+    }
     override val hostKeyTitle = "Unknown machine"
     override fun hostKeyExplain(address: String) =
         "First connection to $address. Check that this fingerprint is the machine's own " +
@@ -267,6 +276,11 @@ object French : Strings {
     override val keyLoading = "Création de la clé…"
     override fun connecting(address: String, tunnel: String?) =
         if (tunnel == null) "Connexion à $address…" else "Connexion à $address par $tunnel…"
+    override fun route(route: Route) = when (route) {
+        Route.PeerToPeer -> "Pair à pair"
+        Route.Relayed -> "Via un relais"
+        Route.Unknown -> "Recherche du chemin…"
+    }
     override val hostKeyTitle = "Machine inconnue"
     override fun hostKeyExplain(address: String) =
         "Première connexion à $address. Vérifiez que cette empreinte est bien celle de la machine " +
