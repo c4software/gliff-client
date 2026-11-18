@@ -20,6 +20,14 @@ const dialTimeout = 20 * time.Second
 const loginSettle = 4 * time.Second
 
 // acceptTimeout is how long the loopback port waits for Kotlin to connect.
+//
+// Any app on the device can reach 127.0.0.1, so another app could connect to
+// the port before ssh does. Android gives no way to tell who connected (the
+// sockets table in /proc is closed to apps since Android 10), so the port is
+// kept as a short window: one connection, 10 seconds, bound to loopback only.
+// What an intruder would get is the ssh server's banner and a failed key
+// exchange: ssh checks the server's host key, which the intruder cannot forge
+// (the connecting session then fails with a changed-key error).
 var acceptTimeout = 10 * time.Second
 
 // Dial connects the node to host:port inside its tailnet, resolving host with
