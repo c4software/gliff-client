@@ -149,6 +149,44 @@ class TunnelsViewModelTest {
     }
 
     @Test
+    fun anAuthKeyLogsTheTunnelInAndTheNodeStopsOnceLoginIsDone() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        viewModel.loginWithKey(work, "tskey-auth-abc")
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "key 1 tskey-auth-abc", "stop 1"), network.calls)
+        assertEquals(LoginState.LoggedIn, viewModel.uiState.value.tunnels.single().login)
+        assertNull(viewModel.uiState.value.loginFailure)
+        assertEquals(emptySet(), viewModel.uiState.value.loggingIn)
+    }
+
+    @Test
+    fun aRefusedAuthKeyIsReportedAndTheNodeStillStops() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        network.keyFailure = IllegalStateException("key expired")
+        viewModel.loginWithKey(work, "tskey-auth-old")
+        advanceUntilIdle()
+        assertEquals(listOf("start 1", "key 1 tskey-auth-old", "stop 1"), network.calls)
+        assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
+        assertEquals(LoginFailure("1", "key expired"), viewModel.uiState.value.loginFailure)
+        viewModel.dismissLoginFailure()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.loginFailure)
+    }
+
+    @Test
+    fun aBlankAuthKeyIsNotSent() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.loginWithKey(work, "  ")
+        advanceUntilIdle()
+        assertEquals(emptyList(), network.calls)
+    }
+
+    @Test
     fun editingATunnelKeepsItsOtherFields()= runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.save(Tunnel(id = "1", name = "Work", deviceName = "gliff-a"))

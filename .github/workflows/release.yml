@@ -54,6 +54,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # The release bundle carries the Tailscale node (golib/), built with
+      # gomobile: same versions as mise.toml and scripts/build-tunnel.sh.
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: golib/go.mod
+          cache-dependency-path: golib/go.sum
+
+      - name: Install the NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:

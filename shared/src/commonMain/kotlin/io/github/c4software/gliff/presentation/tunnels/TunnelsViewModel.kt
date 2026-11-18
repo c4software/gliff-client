@@ -9,7 +9,11 @@ import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.domain.tunnel.TunnelRemoval
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.presentation.UiStateSharing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -24,24 +28,38 @@ data class TunnelItem(val tunnel: Tunnel, val login: LoginState) {
 /** A deletion waiting for the user's confirmation, with the Machines that would turn Direct. */
 data class TunnelDeletion(val tunnel: Tunnel, val machines: List<Machine>)
 
+/** A login that did not work: what the network said, for the Tunnel with this id. */
+data class LoginFailure(val tunnelId: String, val detail: String)
+
 data class TunnelsUiState(
     val tunnels: List<TunnelItem> = emptyList(),
     /** What the form for a new tunnel starts with. */
     val newTunnel: Tunnel,
     val deleting: TunnelDeletion? = null,
+    /** The ids of the Tunnels with a login under way. */
+    val loggingIn: Set<String> = emptySet(),
+    val loginFailure: LoginFailure? = null,
 )
 
 class TunnelsViewModel(
     private val tunnels: TunnelRepository,
-    network: TunnelNetwork,
+    private val network: TunnelNetwork,
     private val removal: TunnelRemoval,
 ) : ViewModel() {
     private val newTunnel = Tunnel(name = "", deviceName = Tunnel.defaultDeviceName(network.deviceModel))
     private val deleting = MutableStateFlow<TunnelDeletion?>(null)
+    private val loggingIn = MutableStateFlow<Set<String>>(emptySet())
+    private val loginFailure = MutableStateFlow<LoginFailure?>(null)
 
     val uiState: StateFlow<TunnelsUiState> =
-        combine(tunnels.tunnels, network.loginStates, deleting) { all, states, pending ->
-            TunnelsUiState(all.map { TunnelItem(it, states[it.id] ?: LoginState.NeedsLogin) }, newTunnel, pending)
+        combine(tunnels.tunnels, network.loginStates, deleting, loggingIn, loginFailure) { all, states, pending, busy, failure ->
+            TunnelsUiState(
+                all.map { TunnelItem(it, states[it.id] ?: LoginState.NeedsLogin) },
+                newTunnel,
+                pending,
+                busy,
+                failure,
+            )
         }.stateIn(
             viewModelScope,
             UiStateSharing,
@@ -49,6 +67,34 @@ class TunnelsViewModel(
         )
 
     fun save(tunnel: Tunnel) = tunnels.save(tunnel)
+
+    /**
+     * Log `tunnel` in with an auth key. The node runs only for the login: it
+     * stops whatever the outcome.
+     */
+    fun loginWithKey(tunnel: Tunnel, authKey: String) {
+        val key = authKey.trim()
+        if (key.isEmpty() || tunnel.id in loggingIn.value) return
+        loginFailure.value = null
+        loggingIn.update { it + tunnel.id }
+        viewModelScope.launch {
+            try {
+                network.start(tunnel)
+                network.loginWithKey(tunnel, key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
+            } finally {
+                withContext(NonCancellable) { network.stop(tunnel.id) }
+                loggingIn.update { it - tunnel.id }
+            }
+        }
+    }
+
+    fun dismissLoginFailure() {
+        loginFailure.value = null
+    }
 
     /** Ask for confirmation before deleting; nothing changes until [confirmDelete]. */
     fun askToDelete(tunnelId: String) {

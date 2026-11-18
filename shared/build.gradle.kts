@@ -9,6 +9,39 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+// The Tailscale node: Go code (golib/tunnel) bound with gomobile into an AAR
+// that holds the Java classes and the native library of each CPU architecture.
+// Only the Android build asks for it, so desktop tests and the iOS compile
+// need no Go. The AAR is unpacked because a library module cannot depend on an
+// .aar file: its classes go on the compile classpath, its .so files into the
+// jniLibs of the build.
+val tunnelAar = layout.buildDirectory.file("tunnel/tunnel.aar")
+val tunnelUnpacked = layout.buildDirectory.dir("tunnel/unpacked")
+
+val buildTunnelLibrary = tasks.register<Exec>("buildTunnelLibrary") {
+    description = "Builds the Tailscale node with gomobile (needs Go and the NDK, see mise.toml)."
+    val script = rootProject.file("scripts/build-tunnel.sh")
+    inputs.files(fileTree(rootProject.file("golib")) { include("**/*.go", "go.mod", "go.sum") })
+    inputs.file(script)
+    outputs.file(tunnelAar)
+    commandLine(script.absolutePath, tunnelAar.get().asFile.absolutePath)
+}
+
+val unpackTunnelLibrary = tasks.register<Sync>("unpackTunnelLibrary") {
+    from(zipTree(tunnelAar)) {
+        include("classes.jar", "jni/**")
+    }
+    into(tunnelUnpacked)
+    dependsOn(buildTunnelLibrary)
+}
+
+// AGP does not see that the jniLibs folder is made by a task.
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn(unpackTunnelLibrary)
+}
+
+val tunnelClasses =files(tunnelUnpacked.map { it.file("classes.jar") }).builtBy(unpackTunnelLibrary)
+
 kotlin {
     androidTarget {
         compilerOptions {
@@ -52,6 +85,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.coroutines.android)
+            // The Tailscale node (golib/tunnel). Only Android compiles against it.
+            implementation(tunnelClasses)
         }
         val desktopTest by getting {
             dependencies {
@@ -69,6 +104,8 @@ android {
     defaultConfig {
         minSdk = 29
     }
+
+    sourceSets.getByName("main").jniLibs.srcDir(files(tunnelUnpacked.map { it.dir("jni") }).builtBy(unpackTunnelLibrary))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

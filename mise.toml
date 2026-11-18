@@ -1,3 +1,8 @@
 [tools]
 android-sdk = "latest"
 java = "temurin-21"
+# Builds the Tailscale node of the Android app (golib/). gomobile and Tailscale
+# are pinned in golib/go.mod; the NDK that gomobile needs is installed by hand,
+# at the version scripts/build-tunnel.sh names:
+#   sdkmanager "ndk;27.3.13750724"
+go = "1.27.4"

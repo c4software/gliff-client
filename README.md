@@ -100,6 +100,11 @@ How the layers depend on each other, and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+The Android build compiles the Tailscale node (`golib/`, Go) into the app with
+gomobile, so it needs Go and the Android NDK. `mise install` provides Go
+(pinned in `mise.toml`); the NDK comes from `sdkmanager "ndk;27.3.13750724"`.
+Tests of the other modules and the iOS compile need neither.
+
 ## Build: iPhone and iPad
 
 The iOS app is not on the App Store or TestFlight: to use it, build it and

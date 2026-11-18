@@ -20,11 +20,22 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
 
     fun report(tunnelId: String, state: LoginState) = states.update { it + (tunnelId to state) }
 
+    /** What the network was asked, in order: "start 1", "key 1 tskey", "stop 1". */
+    val calls = mutableListOf<String>()
+
+    /** When set, the next login with a key fails with it. */
+    var keyFailure: Throwable? = null
+
     override suspend fun start(tunnel: Tunnel) {
         started += tunnel.id
+        calls += "start ${tunnel.id}"
     }
 
-    override suspend fun loginWithKey(tunnel: Tunnel, authKey: String) = report(tunnel.id, LoginState.LoggedIn)
+    override suspend fun loginWithKey(tunnel: Tunnel, authKey: String) {
+        calls += "key ${tunnel.id} $authKey"
+        keyFailure?.let { throw it }
+        report(tunnel.id, LoginState.LoggedIn)
+    }
 
     override fun loginInBrowser(tunnel: Tunnel): Flow<String> = flowOf(loginUrl)
 
@@ -32,6 +43,7 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
 
     override suspend fun stop(tunnelId: String) {
         stopped += tunnelId
+        calls += "stop $tunnelId"
     }
 
     val forgotten = mutableListOf<String>()
