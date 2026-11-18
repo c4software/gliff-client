@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import io.github.c4software.gliff.data.video.VideoDecoder
 import io.github.c4software.gliff.domain.input.KeyLayout
 import io.github.c4software.gliff.domain.input.Keyboard
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.input.Keys
 import io.github.c4software.gliff.domain.input.Trackpad
 import io.github.c4software.gliff.domain.session.Box
@@ -156,6 +157,7 @@ fun SessionRoute(
         onRetry = viewModel::retry,
         onBack = onBack,
         onClose = onClose,
+        route = ui.route,
         turns = turns,
         onLandscape = onLandscape,
         touchControls = touchControls,
@@ -190,6 +192,8 @@ fun SessionContent(
     keyboard: @Composable (shown: Boolean, sink: KeySink) -> Unit = { _, _ -> },
     keyboardOpen: Boolean = false,
     onClose: (() -> Unit)? = null,
+    /** How packets reach the machine through its Tunnel; null for a Direct machine, which shows none. */
+    route: Route? = null,
     /** Above the video: the window's other sessions, when it has tabs. */
     tabs: @Composable () -> Unit = {},
     /** Draws the video: `fill` takes the whole area, `picture` is where the picture goes in it. */
@@ -371,6 +375,7 @@ fun SessionContent(
                             }
                         )
                     }
+                    if (live && route != null) RouteBadge(strings.route(route), Modifier.align(Alignment.TopStart).padding(12.dp))
                     if (!typing && touchControls) {
                         Row(
                             Modifier.align(Alignment.BottomEnd).padding(12.dp).alpha(0.7f),
@@ -451,6 +456,19 @@ private fun PointerArrow(modifier: Modifier) {
         }
         drawPath(arrow, Color.Black)
         drawPath(arrow, Color.White, style = Stroke(width = u))
+    }
+}
+
+/** Over the video's corner: how the Tunnel reaches the machine. */
+@Composable
+private fun RouteBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.alpha(0.7f),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

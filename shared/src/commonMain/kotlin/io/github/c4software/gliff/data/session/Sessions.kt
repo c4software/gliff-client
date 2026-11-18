@@ -5,6 +5,7 @@ import io.github.c4software.gliff.data.clipboard.ClipboardWriter
 import io.github.c4software.gliff.data.preview.NoPreviews
 import io.github.c4software.gliff.data.preview.Previews
 import io.github.c4software.gliff.data.tunnel.TunnelSessions
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.data.video.FrameSink
 import io.github.c4software.gliff.data.video.VideoDecoderFactory
@@ -17,6 +18,7 @@ import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -120,6 +122,13 @@ class Sessions(
             entry?.tap?.let { mirror.configure(it.width, it.height) }
         }
         entry?.controller?.requestKeyframe()
+    }
+
+    /** The route to the machine through its Tunnel, kept current while collected; null for a Direct machine. */
+    fun route(machineId: String): Flow<Route>? {
+        val machine = machines.find(machineId) ?: return null
+        val tunnel = machine.tunnelId?.let { tunnels?.find(it) } ?: return null
+        return tunnelSessions?.route(tunnel, machine.host)
     }
 
     /** The session of a machine, started on first use. */

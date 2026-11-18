@@ -1,5 +1,6 @@
 package io.github.c4software.gliff.data.tunnel
 
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
@@ -7,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,6 +63,9 @@ class TunnelSessions(
             withContext(NonCancellable) { release(tunnel.id) }
         }
     }
+
+    /** The route to `host` through `tunnel`, kept current while the flow is collected. */
+    fun route(tunnel: Tunnel, host: String): Flow<Route> = network.route(tunnel, host)
 
     /** Counts the user even when the start fails: the caller releases it either way. */
     private suspend fun acquire(tunnelId: String, tunnel: Tunnel?) = lock.withLock {

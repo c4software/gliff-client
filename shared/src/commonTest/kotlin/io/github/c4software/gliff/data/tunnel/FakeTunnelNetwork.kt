@@ -1,6 +1,7 @@
 package io.github.c4software.gliff.data.tunnel
 
 import io.github.c4software.gliff.domain.tunnel.LoginState
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import kotlinx.coroutines.CompletableDeferred
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 
 /** A [TunnelNetwork] with no tailnet: a test says which Tunnel is logged in. */
@@ -64,6 +66,12 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
         calls += "dial ${tunnel.id} $host:$port"
         return dialPort
     }
+
+    /** What `route` reports now; a test changes it as the path changes. */
+    val routes = MutableStateFlow(Route.Unknown)
+
+    override fun route(tunnel: Tunnel, host: String): Flow<Route> =
+        routes.onStart { calls += "route ${tunnel.id} $host" }
 
     override suspend fun stop(tunnelId: String) {
         stopped += tunnelId

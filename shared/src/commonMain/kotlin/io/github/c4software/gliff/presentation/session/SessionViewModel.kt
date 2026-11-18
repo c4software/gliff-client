@@ -9,8 +9,10 @@ import io.github.c4software.gliff.domain.input.KeyLayout
 import io.github.c4software.gliff.domain.session.SessionState
 import io.github.c4software.gliff.domain.settings.Settings
 import io.github.c4software.gliff.domain.settings.SettingsRepository
+import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.presentation.UiStateSharing
 import io.github.c4software.gliff.proto.ClientMsg
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -26,6 +28,8 @@ data class SessionUiState(
     val desktopFullScreen: Boolean = false,
     /** A browser watches the web mirror, and this screen is to go dark meanwhile. */
     val darkens: Boolean,
+    /** How packets reach the machine through its Tunnel; null for a Direct machine. */
+    val route: Route? = null,
 )
 
 /**
@@ -48,16 +52,20 @@ class SessionViewModel(
     val decoder: VideoDecoder get() = controller.decoder
 
     val uiState: StateFlow<SessionUiState> =
-        combine(controller.state, settings.settings, mirror?.watched ?: flowOf(false), ::uiState)
-            .stateIn(viewModelScope, UiStateSharing, uiState(controller.state.value, settings.settings.value, false))
+        combine(controller.state, settings.settings, mirror?.watched ?: flowOf(false), route(), ::uiState)
+            .stateIn(viewModelScope, UiStateSharing, uiState(controller.state.value, settings.settings.value, false, null))
 
-    private fun uiState(state: SessionState, options: Settings, watched: Boolean) = SessionUiState(
+    /** Only a session through a Tunnel has a route; it is read while the screen collects [uiState]. */
+    private fun route(): Flow<Route?> = sessions.route(machineId) ?: flowOf(null)
+
+    private fun uiState(state: SessionState, options: Settings, watched: Boolean, route: Route?) = SessionUiState(
         state = state,
         address = controller.machine?.address.orEmpty(),
         directTouch = options.directTouch,
         keepAwake = options.keepAwake,
         desktopFullScreen = options.desktopFullScreen,
         darkens = options.httpMirror && options.mirrorDark && watched,
+        route = route,
     )
 
     /** The window is the one in front: the web mirror shows it. */
