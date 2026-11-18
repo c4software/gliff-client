@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
 import io.github.c4software.gliff.presentation.theme.Strings
+import io.github.c4software.gliff.presentation.theme.loginFailure
 import io.github.c4software.gliff.presentation.theme.rememberStrings
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -205,7 +206,7 @@ fun TunnelsContent(
         AlertDialog(
             onDismissRequest = onDismissLoginFailure,
             title = { Text(strings.loginFailedTitle(name)) },
-            text = { Text(failure.detail) },
+            text = { Text(strings.loginFailure(failure.error)) },
             confirmButton = { TextButton(onClick = onDismissLoginFailure) { Text(strings.close) } },
         )
     }
@@ -289,7 +290,7 @@ private fun AuthKeyDialog(name: String, strings: Strings, onDismiss: () -> Unit,
             )
         },
         confirmButton = {
-            TextButton(enabled = key.isNotBlank(), onClick = { onLogin(key) }) { Text(strings.loginAction) }
+            TextButton(enabled = key.isNotBlank(), onClick = { onLogin(key) }) { Text(strings.logIn) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
     )
@@ -299,6 +300,7 @@ internal fun Strings.login(state: LoginState): String = when (state) {
     LoginState.LoggedIn -> loginLoggedIn
     LoginState.NeedsLogin -> loginNeedsLogin
     LoginState.Expired -> loginExpired
+    LoginState.LoggedOut -> loginLoggedOut
 }
 
 @Composable

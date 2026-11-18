@@ -47,16 +47,17 @@ class SessionViewModelTunnelTest {
     // What the Android connector does: dial through the Tunnel, then speak ssh over the port.
     private val connector = Connector { machine ->
         attempts += machine
-        val tunnel = tunnels.find(machine.tunnelId!!)!!
-        runBlocking { network.dial(tunnel, machine.host, machine.port) }
+        val tunnel = tunnels.find(machine.tunnelId!!) ?: throw TunnelDialException.TunnelRemoved()
+        runBlocking { tunnelSessions.dial(tunnel, machine.host, machine.port) }
         Peer().transport
     }
+    private val tunnelSessions = TunnelSessions(network, tunnels, scope)
     private val sessions = Sessions(
         machines, settings, connector, scope, Dispatchers.IO,
         clock = { 4242 },
         decoders = { FakeDecoder() },
         tunnels = tunnels,
-        tunnelSessions = TunnelSessions(network, tunnels, scope),
+        tunnelSessions = tunnelSessions,
     )
 
     @BeforeTest
@@ -107,6 +108,15 @@ class SessionViewModelTunnelTest {
         network.dialFailure = TunnelDialException.NameNotFound("no such host")
         val viewModel = SessionViewModel(pi.id, sessions, settings, null)
         assertEquals(SessionError.TunnelNameNotFound("Home", "pi"), failure(viewModel))
+    }
+
+    @Test
+    fun aTunnelDeletedUnderAnOpenSessionFailsItWithoutNamingTheTunnelById() {
+        val viewModel = SessionViewModel(pi.id, sessions, settings, null)
+        tunnels.remove("1")
+        network.dialFailure = TunnelDialException.NeedsLogin("x")
+        viewModel.retry()
+        assertEquals(SessionError.TunnelRemoved, failure(viewModel))
     }
 
     @Test

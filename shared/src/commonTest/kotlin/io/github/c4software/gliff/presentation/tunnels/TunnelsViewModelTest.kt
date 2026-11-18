@@ -9,11 +9,13 @@ import kotlinx.coroutines.CoroutineScope
 import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelLoginException
 import io.github.c4software.gliff.domain.tunnel.TunnelRemoval
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -190,7 +192,9 @@ class TunnelsViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("start 1", "key 1 tskey-auth-old", "stop 1"), network.calls)
         assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
-        assertEquals(LoginFailure("1", "key expired"), viewModel.uiState.value.loginFailure)
+        val failure = viewModel.uiState.value.loginFailure
+        assertEquals("1", failure?.tunnelId)
+        assertEquals("key expired", assertIs<TunnelLoginException.Other>(failure?.error).message)
         viewModel.dismissLoginFailure()
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.loginFailure)
@@ -263,16 +267,62 @@ class TunnelsViewModelTest {
         viewModel.logout(work)
         advanceUntilIdle()
         assertEquals(listOf("start 1", "logout 1", "stop 1"), network.calls)
-        assertEquals(LoginState.NeedsLogin, viewModel.uiState.value.tunnels.single().login)
+        assertEquals(LoginState.LoggedOut, viewModel.uiState.value.tunnels.single().login)
     }
 
     @Test
-    fun refreshingAsksTheNetworkAboutEachTunnel() = runTest(dispatcher) {
+    fun theDeviceNameStaysLockedAfterALogout() = runTest(dispatcher) {
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-a")
+        val viewModel = viewModel()
+        viewModel.save(work)
+        network.report("1", LoginState.LoggedIn)
+        advanceUntilIdle()
+        viewModel.logout(work)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.tunnels.single().deviceNameEditable)
+    }
+
+    @Test
+    fun refreshingAsksTheNetworkAboutEachLoggedInTunnel() = runTest(dispatcher) {
         val viewModel = viewModel()
         listOf("1", "2").forEach { viewModel.save(Tunnel(id = it, name = it, deviceName = "gliff-$it")) }
+        network.report("1", LoginState.LoggedIn)
+        network.report("2", LoginState.Expired)
         viewModel.refresh()
         advanceUntilIdle()
-        assertEquals(listOf("refresh 1", "refresh 2"), network.calls)
+        assertEquals(listOf("start 1", "refresh 1", "stop 1", "start 2", "refresh 2", "stop 2"), network.calls)
+    }
+
+    @Test
+    fun aTunnelThatNeverLoggedInStartsNoNodeToBeRefreshed() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.save(Tunnel(id = "1", name = "1", deviceName = "gliff-1"))
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(emptyList(), network.calls)
+    }
+
+    @Test
+    fun aSecondTunnelAddedInTheSameVisitDoesNotOverwriteTheFirst() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val first = viewModel.uiState.value.newTunnel.copy(name = "Work")
+        viewModel.save(first)
+        advanceUntilIdle()
+        val second = viewModel.uiState.value.newTunnel.copy(name = "Home")
+        viewModel.save(second)
+        advanceUntilIdle()
+        assertEquals(listOf("Work", "Home"), tunnels.tunnels.value.map { it.name })
+    }
+
+    @Test
+    fun editingAnExistingTunnelKeepsTheFormForTheNextNewOne() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val draft = viewModel.uiState.value.newTunnel
+        viewModel.save(Tunnel(id = "1", name = "Work", deviceName = "gliff-a"))
+        advanceUntilIdle()
+        assertEquals(draft, viewModel.uiState.value.newTunnel)
     }
 
     @Test

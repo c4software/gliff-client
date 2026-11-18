@@ -6,6 +6,7 @@ import io.github.c4software.gliff.data.tunnel.TunnelSessions
 import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelLoginException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.domain.tunnel.TunnelRemoval
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
@@ -28,8 +29,8 @@ data class TunnelItem(val tunnel: Tunnel, val login: LoginState) {
 /** A deletion waiting for the user's confirmation, with the Machines that would turn Direct. */
 data class TunnelDeletion(val tunnel: Tunnel, val machines: List<Machine>)
 
-/** A login that did not work: what the network said, for the Tunnel with this id. */
-data class LoginFailure(val tunnelId: String, val detail: String)
+/** A login that did not work, for the Tunnel with this id; the screen words it. */
+data class LoginFailure(val tunnelId: String, val error: TunnelLoginException)
 
 data class TunnelsUiState(
     val tunnels: List<TunnelItem> = emptyList(),
@@ -53,7 +54,10 @@ class TunnelsViewModel(
     /** Owns when nodes start and stop, so a login never stops a node a session uses. */
     private val nodes: TunnelSessions,
 ) : ViewModel() {
-    private val newTunnel = Tunnel(name = "", deviceName = Tunnel.defaultDeviceName(network.deviceModel))
+    private fun freshTunnel() = Tunnel(name = "", deviceName = Tunnel.defaultDeviceName(network.deviceModel))
+
+    /** The form for a new tunnel: replaced once it is saved, so the next one gets an id of its own. */
+    private val newTunnel = MutableStateFlow(freshTunnel())
     private val deleting = MutableStateFlow<TunnelDeletion?>(null)
     private val loggingIn = MutableStateFlow<Set<String>>(emptySet())
     private val loginFailure = MutableStateFlow<LoginFailure?>(null)
@@ -62,44 +66,53 @@ class TunnelsViewModel(
 
     val uiState: StateFlow<TunnelsUiState> =
         combine(
-            combine(tunnels.tunnels, network.loginStates, deleting, loggingIn, loginFailure) { all, states, pending, busy, failure ->
+            combine(tunnels.tunnels, network.loginStates, deleting, loggingIn, newTunnel) { all, states, pending, busy, form ->
                 TunnelsUiState(
                     all.map { TunnelItem(it, states[it.id] ?: LoginState.NeedsLogin) },
-                    newTunnel,
-                    pending,
-                    busy,
-                    failure,
+                    newTunnel = form,
+                    deleting = pending,
+                    loggingIn = busy,
                 )
             },
+            loginFailure,
             browserLogin,
-        ) { state, browser -> state.copy(browserLogin = browser) }.stateIn(
+        ) { state, failure, browser -> state.copy(loginFailure = failure, browserLogin = browser) }.stateIn(
             viewModelScope,
             UiStateSharing,
-            TunnelsUiState(newTunnel = newTunnel),
+            TunnelsUiState(newTunnel = newTunnel.value),
         )
 
-    fun save(tunnel: Tunnel) = tunnels.save(tunnel)
+    fun save(tunnel: Tunnel) {
+        tunnels.save(tunnel)
+        if (tunnel.id == newTunnel.value.id) newTunnel.value = freshTunnel()
+    }
 
     /**
-     * Log `tunnel` in with an auth key. The node runs for the login and stops
-     * after it, whatever the outcome, unless a session is using it.
+     * Run a login, logout or the like for `tunnel` with the node held, and
+     * show what fails. The node stops after it, whatever the outcome, unless a
+     * session is using it.
      */
-    fun loginWithKey(tunnel: Tunnel, authKey: String) {
-        val key = authKey.trim()
-        if (key.isEmpty() || tunnel.id in loggingIn.value) return
+    private fun launchLogin(tunnel: Tunnel, block: suspend () -> Unit): Job {
         loginFailure.value = null
         loggingIn.update { it + tunnel.id }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
-                nodes.using(tunnel) { network.loginWithKey(tunnel, key) }
+                nodes.using(tunnel) { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
+                loginFailure.value = LoginFailure(tunnel.id, TunnelLoginException.of(e))
             } finally {
                 loggingIn.update { it - tunnel.id }
             }
         }
+    }
+
+    /** Log `tunnel` in with an auth key. */
+    fun loginWithKey(tunnel: Tunnel, authKey: String) {
+        val key = authKey.trim()
+        if (key.isEmpty() || tunnel.id in loggingIn.value) return
+        launchLogin(tunnel) { network.loginWithKey(tunnel, key) }
     }
 
     /**
@@ -109,21 +122,12 @@ class TunnelsViewModel(
      */
     fun loginInBrowser(tunnel: Tunnel) {
         if (tunnel.id in loggingIn.value) return
-        loginFailure.value = null
-        loggingIn.update { it + tunnel.id }
-        browserLogins[tunnel.id] = viewModelScope.launch {
+        browserLogins[tunnel.id] = launchLogin(tunnel) {
             try {
-                nodes.using(tunnel) {
-                    network.loginInBrowser(tunnel).collect { url -> browserLogin.value = BrowserLogin(tunnel.id, url) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
+                network.loginInBrowser(tunnel).collect { url -> browserLogin.value = BrowserLogin(tunnel.id, url) }
             } finally {
                 browserLogins.remove(tunnel.id)
                 if (browserLogin.value?.tunnelId == tunnel.id) browserLogin.value = null
-                loggingIn.update { it - tunnel.id }
             }
         }
     }
@@ -146,19 +150,7 @@ class TunnelsViewModel(
     /** Remove this device from the tailnet of `tunnel`; the Tunnel then needs login. */
     fun logout(tunnel: Tunnel) {
         if (tunnel.id in loggingIn.value) return
-        loginFailure.value = null
-        loggingIn.update { it + tunnel.id }
-        viewModelScope.launch {
-            try {
-                nodes.using(tunnel) { network.logout(tunnel) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                loginFailure.value = LoginFailure(tunnel.id, e.message ?: e::class.simpleName.orEmpty())
-            } finally {
-                loggingIn.update { it - tunnel.id }
-            }
-        }
+        launchLogin(tunnel) { network.logout(tunnel) }
     }
 
     /** Read the live login state of every Tunnel, which shows an expired key. */
@@ -167,13 +159,7 @@ class TunnelsViewModel(
             for (tunnel in tunnels.tunnels.value) {
                 if (tunnel.id in loggingIn.value) continue
                 try {
-                    // A Tunnel that never logged in has nothing to read, and needs no node.
-                    // Otherwise the node is held here, so a session using it keeps it running.
-                    if (network.loginStates.value[tunnel.id] == null) {
-                        network.refresh(tunnel)
-                    } else {
-                        nodes.using(tunnel) { network.refresh(tunnel) }
-                    }
+                    nodes.refresh(tunnel)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

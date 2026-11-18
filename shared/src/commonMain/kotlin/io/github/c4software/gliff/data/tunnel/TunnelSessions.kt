@@ -1,7 +1,9 @@
 package io.github.c4software.gliff.data.tunnel
 
+import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import kotlinx.coroutines.CancellationException
@@ -62,6 +64,29 @@ class TunnelSessions(
         } finally {
             withContext(NonCancellable) { release(tunnel.id) }
         }
+    }
+
+    /**
+     * Reach `host:port` through the node of `tunnel`, which an open session
+     * must be keeping up: a dial never starts a node, so one the last session
+     * stopped does not come back. Waits for the start the session asked for.
+     * Closing the session stops the node, which aborts a dial under way.
+     */
+    suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int {
+        val held = lock.withLock { (users[tunnel.id] ?: 0) > 0 }
+        if (!held) throw TunnelDialException.NodeStopped("no session keeps the node up")
+        return network.dial(tunnel, host, port)
+    }
+
+    /**
+     * Read where the login of `tunnel` stands, which shows an expired key.
+     * The node is held for the read, and left up if a session needs it. A
+     * Tunnel with no login to read starts no node.
+     */
+    suspend fun refresh(tunnel: Tunnel) {
+        val state = network.loginStates.value[tunnel.id]
+        if (state != LoginState.LoggedIn && state != LoginState.Expired) return
+        using(tunnel) { network.refresh(tunnel) }
     }
 
     /** The route to `host` through `tunnel`, kept current while the flow is collected. */

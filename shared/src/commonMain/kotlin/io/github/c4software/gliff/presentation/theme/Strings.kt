@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.intl.Locale
 import io.github.c4software.gliff.domain.session.SessionError
 import io.github.c4software.gliff.domain.tunnel.Route
+import io.github.c4software.gliff.domain.tunnel.TunnelLoginException
 
 /** Every text the screens show. */
 interface Strings {
@@ -58,7 +59,8 @@ interface Strings {
     val logIn: String
     fun tunnelNeedsLogin(tunnel: String): String
     fun tunnelNameNotFound(tunnel: String, host: String): String
-    fun tunnelPeerUnreachable(tunnel: String, host: String): String
+    fun tunnelPeerUnreachable(tunnel: String, host: String, detail: String): String
+    val tunnelRemoved: String
     val back: String
     val sessionEnded: String
     val options: String
@@ -103,12 +105,14 @@ interface Strings {
     val loginLoggedIn: String
     val loginNeedsLogin: String
     val loginExpired: String
+    val loginLoggedOut: String
     val loginWithKey: String
     val loginInBrowser: String
     val logoutAction: String
     fun logoutTitle(tunnel: String): String
     val logoutExplain: String
-    val loginAction: String
+    val loginFailedEmptyKey: String
+    val loginFailedIncomplete: String
     val authKey: String
     val loggingIn: String
     fun loginWithKeyTitle(tunnel: String): String
@@ -176,8 +180,9 @@ object English : Strings {
     override fun tunnelNeedsLogin(tunnel: String) = "$tunnel is logged out of Tailscale. Log in to connect through it."
     override fun tunnelNameNotFound(tunnel: String, host: String) =
         "The tailnet of $tunnel has no machine named \"$host\". Check the name in the Tailscale admin console."
-    override fun tunnelPeerUnreachable(tunnel: String, host: String) =
-        "$host did not answer on the tailnet of $tunnel. It may be off or offline."
+    override fun tunnelPeerUnreachable(tunnel: String, host: String, detail: String) =
+        "$host did not answer on the tailnet of $tunnel. It may be off or offline.\n$detail"
+    override val tunnelRemoved = "The tunnel of this machine was deleted. Edit the machine to choose another, or to connect directly."
     override val back = "Back"
     override val sessionEnded = "Session ended"
     override val options = "Options"
@@ -224,12 +229,14 @@ object English : Strings {
     override val loginLoggedIn = "Logged in"
     override val loginNeedsLogin = "Needs login"
     override val loginExpired = "Key expired"
+    override val loginLoggedOut = "Logged out"
     override val loginWithKey = "Log in with an auth key"
     override val loginInBrowser = "Log in with the browser"
     override val logoutAction = "Log out"
     override fun logoutTitle(tunnel: String) = "Log out $tunnel?"
     override val logoutExplain = "This device leaves the tailnet. The tunnel then needs a new login."
-    override val loginAction = "Log in"
+    override val loginFailedEmptyKey = "The auth key is empty."
+    override val loginFailedIncomplete = "Tailscale did not accept the login. The key may be wrong, used up or expired."
     override val authKey = "Auth key"
     override val loggingIn = "Logging in…"
     override fun loginWithKeyTitle(tunnel: String) = "Log in $tunnel"
@@ -302,8 +309,9 @@ object French : Strings {
         "$tunnel n'est plus connecté à Tailscale. Connectez-le pour passer par lui."
     override fun tunnelNameNotFound(tunnel: String, host: String) =
         "Le tailnet de $tunnel ne connaît aucune machine nommée \"$host\". Vérifiez le nom dans la console d'administration Tailscale."
-    override fun tunnelPeerUnreachable(tunnel: String, host: String) =
-        "$host ne répond pas sur le tailnet de $tunnel. Elle est peut-être éteinte ou hors ligne."
+    override fun tunnelPeerUnreachable(tunnel: String, host: String, detail: String) =
+        "$host ne répond pas sur le tailnet de $tunnel. Elle est peut-être éteinte ou hors ligne.\n$detail"
+    override val tunnelRemoved = "Le tunnel de cette machine a été supprimé. Modifiez la machine pour en choisir un autre, ou pour vous connecter directement."
     override val back = "Retour"
     override val sessionEnded = "Session terminée"
     override val options = "Options"
@@ -350,12 +358,14 @@ object French : Strings {
     override val loginLoggedIn = "Connecté"
     override val loginNeedsLogin = "Connexion requise"
     override val loginExpired = "Clé expirée"
+    override val loginLoggedOut = "Déconnecté"
     override val loginWithKey = "Se connecter avec une clé d'authentification"
     override val loginInBrowser = "Se connecter avec le navigateur"
     override val logoutAction = "Se déconnecter"
     override fun logoutTitle(tunnel: String) = "Déconnecter $tunnel ?"
     override val logoutExplain = "Cet appareil quitte le tailnet. Le tunnel demandera alors une nouvelle connexion."
-    override val loginAction = "Se connecter"
+    override val loginFailedEmptyKey = "La clé d'authentification est vide."
+    override val loginFailedIncomplete = "Tailscale n'a pas accepté la connexion. La clé est peut-être erronée, épuisée ou expirée."
     override val authKey = "Clé d'authentification"
     override val loggingIn = "Connexion…"
     override fun loginWithKeyTitle(tunnel: String) = "Connecter $tunnel"
@@ -380,5 +390,13 @@ fun Strings.failure(error: SessionError): String = when (error) {
     is SessionError.Connection -> error.detail
     is SessionError.TunnelNeedsLogin -> tunnelNeedsLogin(error.tunnel)
     is SessionError.TunnelNameNotFound -> tunnelNameNotFound(error.tunnel, error.host)
-    is SessionError.TunnelPeerUnreachable -> tunnelPeerUnreachable(error.tunnel, error.host)
+    is SessionError.TunnelPeerUnreachable -> tunnelPeerUnreachable(error.tunnel, error.host, error.detail)
+    SessionError.TunnelRemoved -> tunnelRemoved
+}
+
+/** What to say of a login that did not work; what the node said follows as it is. */
+fun Strings.loginFailure(error: TunnelLoginException): String = when (error) {
+    is TunnelLoginException.EmptyAuthKey -> loginFailedEmptyKey
+    is TunnelLoginException.Incomplete -> "$loginFailedIncomplete\n${error.message}"
+    is TunnelLoginException.Other -> error.message.orEmpty()
 }

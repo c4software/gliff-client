@@ -37,11 +37,12 @@ data class MachinesUiState(
     val previews: Map<String, ImageBitmap> = emptyMap(),
     /** The machines whose session is open. */
     val open: Set<String> = emptySet(),
-    /** The Tailscale screen is available on this platform. */
-    val tunnelsAvailable: Boolean = false,
-    /** What the machine editor's picker lists after Direct; null where there are no Tunnels. */
+    /** What the machine editor's picker lists after Direct; null where the platform has no Tunnels. */
     val tunnels: List<Tunnel>? = null,
-)
+) {
+    /** The platform has Tunnels, so the list offers the Tailscale screen. */
+    val tunnelsAvailable: Boolean get() = tunnels != null
+}
 
 class MachinesViewModel(
     private val machines: MachineRepository,
@@ -51,9 +52,7 @@ class MachinesViewModel(
     private val dispatchers: AppDispatchers,
     private val previews: Previews = NoPreviews,
     open: Flow<Set<String>> = flowOf(emptySet()),
-    /** The platform has Tunnels, so the list offers the Tailscale screen. */
-    private val tunnelsAvailable: Boolean = false,
-    /** The saved Tunnels; null where the platform has none, which hides the picker. */
+    /** The saved Tunnels; null where the platform has none, which hides the picker and the Tailscale screen. */
     private val tunnels: TunnelRepository? = null,
     /** The device's model, for the device name of a Tunnel made in the editor. */
     private val deviceModel: String = "",
@@ -76,7 +75,7 @@ class MachinesViewModel(
             machines.machines, settings.settings, mirrorUrls, authorizedKey, combine(sessions, savedTunnels, ::Pair),
         ) { all, options, urls, key, (opened, saved) ->
             val (pictures, open) = opened
-            MachinesUiState(all, options, urls, key, pictures, open, tunnelsAvailable, saved)
+            MachinesUiState(all, options, urls, key, pictures, open, saved)
         }.stateIn(
             viewModelScope,
             UiStateSharing,
@@ -84,7 +83,6 @@ class MachinesViewModel(
                 machines.machines.value,
                 settings.settings.value,
                 previews = previews.pictures.value,
-                tunnelsAvailable = tunnelsAvailable,
                 tunnels = tunnels?.tunnels?.value,
             ),
         )

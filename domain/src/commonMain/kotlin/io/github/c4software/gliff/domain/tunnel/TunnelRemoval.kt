@@ -17,7 +17,7 @@ class TunnelRemoval(
     fun usedBy(tunnelId: String): List<Machine> = machines.machines.value.filter { it.tunnelId == tunnelId }
 
     suspend fun remove(tunnelId: String) {
-        usedBy(tunnelId).forEach { machines.save(it.copy(tunnelId = null, hostKey = null)) }
+        usedBy(tunnelId).forEach { machines.save(it.through(null)) }
         network.stop(tunnelId)
         network.forget(tunnelId)
         tunnels.remove(tunnelId)

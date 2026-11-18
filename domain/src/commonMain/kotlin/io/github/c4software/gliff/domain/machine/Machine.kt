@@ -63,6 +63,10 @@ data class Machine(
         hostKey = if (this.host == host && this.port == port && this.tunnelId == tunnelId) hostKey else null,
     )
 
+    /** This machine reached another way ([tunnelId], null for Direct); the key trusted for the old way is dropped, as in [edited]. */
+    fun through(tunnelId: String?): Machine =
+        edited(user, host, port, headless, output, serverBin, forcedWidth, forcedHeight, tunnelId)
+
     companion object {
         const val DEFAULT_SERVER_BIN = "gliff-server"
         const val INHERIT = -1

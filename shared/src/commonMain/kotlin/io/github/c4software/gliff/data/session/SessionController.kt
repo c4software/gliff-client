@@ -342,12 +342,16 @@ class SessionController(
     }
 
     private fun tunnelError(e: TunnelDialException, machine: Machine): SessionError {
-        val tunnelId = machine.tunnelId.orEmpty()
-        val name = tunnelName() ?: tunnelId
+        // A Tunnel without a name was deleted: there is nothing to name or to log in.
+        val tunnelId = machine.tunnelId
+        val name = tunnelName()
+        if (tunnelId == null || name == null) return SessionError.TunnelRemoved
         return when (e) {
             is TunnelDialException.NeedsLogin -> SessionError.TunnelNeedsLogin(tunnelId, name)
             is TunnelDialException.NameNotFound -> SessionError.TunnelNameNotFound(name, machine.host)
             is TunnelDialException.PeerUnreachable -> SessionError.TunnelPeerUnreachable(name, machine.host, e.message.orEmpty())
+            is TunnelDialException.NodeStopped -> SessionError.Connection(e.message.orEmpty())
+            is TunnelDialException.TunnelRemoved -> SessionError.TunnelRemoved
         }
     }
 

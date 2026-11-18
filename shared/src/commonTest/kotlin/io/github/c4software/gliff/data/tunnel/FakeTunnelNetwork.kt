@@ -3,6 +3,7 @@ package io.github.c4software.gliff.data.tunnel
 import io.github.c4software.gliff.domain.tunnel.LoginState
 import io.github.c4software.gliff.domain.tunnel.Route
 import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelDialException
 import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -29,8 +30,16 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
     /** When set, the next login with a key fails with it. */
     var keyFailure: Throwable? = null
 
+    /** The nodes running now. Like the real network, nothing but [start] starts one. */
+    val running = mutableSetOf<String>()
+
+    private fun requireRunning(tunnelId: String) {
+        if (tunnelId !in running) throw TunnelDialException.NodeStopped("the node is not running")
+    }
+
     override suspend fun start(tunnel: Tunnel) {
         started += tunnel.id
+        running += tunnel.id
         calls += "start ${tunnel.id}"
     }
 
@@ -52,10 +61,11 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
 
     override suspend fun logout(tunnel: Tunnel) {
         calls += "logout ${tunnel.id}"
-        report(tunnel.id, LoginState.NeedsLogin)
+        report(tunnel.id, LoginState.LoggedOut)
     }
 
     override suspend fun refresh(tunnel: Tunnel) {
+        requireRunning(tunnel.id)
         calls += "refresh ${tunnel.id}"
     }
 
@@ -66,6 +76,7 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
     var dialFailure: Throwable? = null
 
     override suspend fun dial(tunnel: Tunnel, host: String, port: Int): Int {
+        requireRunning(tunnel.id)
         calls += "dial ${tunnel.id} $host:$port"
         dialFailure?.let { throw it }
         return dialPort
@@ -78,6 +89,7 @@ class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNe
         routes.onStart { calls += "route ${tunnel.id} $host" }
 
     override suspend fun stop(tunnelId: String) {
+        running -= tunnelId
         stopped += tunnelId
         calls += "stop $tunnelId"
     }
