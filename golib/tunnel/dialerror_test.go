@@ -39,7 +39,7 @@ func TestANodeThatNeedsLoginSaysSoWithoutDialling(t *testing.T) {
 }
 
 func TestARunningNodeMayDial(t *testing.T) {
-	for _, state := range []string{"Running", "Starting", "Stopped"} {
+	for _, state := range []string{"Running", "Stopped"} {
 		if err := requireLogin(context.Background(), func() string { return state }, time.Second); err != nil {
 			t.Errorf("%s: %v", state, err)
 		}
@@ -53,6 +53,22 @@ func TestANodeStillStartingIsWaitedForBeforeSayingItNeedsLogin(t *testing.T) {
 	err := requireLogin(context.Background(), state, 5*time.Second)
 	if err == nil || !strings.HasPrefix(err.Error(), "needs-login: ") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// Seen on a phone: dialling while the node was Starting failed with "lookup
+// omarchy: no such host", because the node had no map of the tailnet's names
+// yet. Running is when it has one.
+func TestANodeStillStartingIsWaitedForUntilItRuns(t *testing.T) {
+	states := []string{"NoState", "Starting", "Starting", "Running"}
+	i := 0
+	state := func() string { s := states[min(i, len(states)-1)]; i++; return s }
+
+	if err := requireLogin(context.Background(), state, 5*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if i < len(states) {
+		t.Fatalf("the dial went ahead after %d reads, before the node was Running", i)
 	}
 }
 

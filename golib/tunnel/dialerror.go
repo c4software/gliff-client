@@ -49,18 +49,20 @@ func classify(err error) error {
 // has not yet found out where its login stands.
 const stateSettleStep = 100 * time.Millisecond
 
-// requireLogin fails with a needs-login error when the node is logged out.
-// A node that just started reports NoState until its control server has been
-// asked, so it waits up to settle for a better answer; if there is none, the
-// dial goes ahead and fails by itself if it must. It ends early, without an
-// error, when ctx ends: the dial that follows reports that.
+// requireLogin fails with a needs-login error when the node is logged out,
+// and otherwise waits for it to be Running. A node that just started reports
+// NoState until its control server has been asked, then Starting until it
+// has the map of the tailnet; a dial before that cannot resolve the
+// tailnet's names. It waits up to settle; if the node is still not Running
+// by then, the dial goes ahead and fails by itself if it must. It ends
+// early, without an error, when ctx ends: the dial that follows reports that.
 func requireLogin(ctx context.Context, state func() string, settle time.Duration) error {
 	deadline := time.Now().Add(settle)
 	for {
 		switch s := state(); s {
 		case ipn.NeedsLogin.String():
 			return &tagged{TagNeedsLogin, errors.New("this device is logged out of the tailnet")}
-		case ipn.NoState.String(), "":
+		case ipn.NoState.String(), ipn.Starting.String(), "":
 			if !time.Now().Before(deadline) {
 				return nil
 			}

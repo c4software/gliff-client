@@ -15,9 +15,9 @@ import (
 // dialTimeout bounds reaching a peer, name lookup included.
 const dialTimeout = 20 * time.Second
 
-// loginSettle is how long Dial waits for a node that just started to say
-// whether it is logged in.
-const loginSettle = 4 * time.Second
+// loginSettle is how long Dial waits for a node that just started to be
+// logged in and have the map of its tailnet.
+const loginSettle = 10 * time.Second
 
 // acceptTimeout is how long the loopback port waits for Kotlin to connect.
 //
