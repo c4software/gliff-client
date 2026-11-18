@@ -1,0 +1,213 @@
+package io.github.c4software.gliff.presentation.tunnels
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.c4software.gliff.domain.tunnel.LoginState
+import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.presentation.theme.Strings
+import io.github.c4software.gliff.presentation.theme.rememberStrings
+import org.koin.compose.viewmodel.koinViewModel
+
+/** The Tailscale screen: the tunnels, their login state, and a form to create or edit one. */
+@Composable
+fun TunnelsRoute(
+    onBack: () -> Unit,
+    strings: Strings = rememberStrings(),
+    viewModel: TunnelsViewModel = koinViewModel(),
+) {
+    val state by viewModel.uiState.collectAsState()
+    TunnelsContent(state, strings, onBack, onSave = viewModel::save)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TunnelsContent(
+    state: TunnelsUiState,
+    strings: Strings,
+    onBack: () -> Unit,
+    onSave: (Tunnel) -> Unit,
+) {
+    var editing by remember { mutableStateOf<TunnelItem?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(strings.tailscale) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(strings.back) } },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = { adding = true }) { Text(strings.addTunnel) }
+        },
+    ) { padding ->
+        if (state.tunnels.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(Modifier.widthIn(max = 480.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(strings.noTunnels, style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        strings.tunnelsExplain,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Start,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding),
+                // Clear of the button floating over the last row.
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(state.tunnels, key = { it.tunnel.id }) { item ->
+                    TunnelRow(item, strings) { editing = item }
+                }
+            }
+        }
+    }
+    if (adding) {
+        TunnelDialog(
+            TunnelItem(state.newTunnel, LoginState.NeedsLogin),
+            isNew = true,
+            strings = strings,
+            onDismiss = { adding = false },
+            onSave = {
+                onSave(it)
+                adding = false
+            },
+        )
+    }
+    editing?.let { item ->
+        TunnelDialog(
+            item,
+            isNew = false,
+            strings = strings,
+            onDismiss = { editing = null },
+            onSave = {
+                onSave(it)
+                editing = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun TunnelRow(item: TunnelItem, strings: Strings, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.tunnel.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "${item.tunnel.deviceName} · " + (item.tunnel.controlUrl.ifBlank { strings.controlServerDefault }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                strings.login(item.login),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (item.login == LoginState.LoggedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+internal fun Strings.login(state: LoginState): String = when (state) {
+    LoginState.LoggedIn -> loginLoggedIn
+    LoginState.NeedsLogin -> loginNeedsLogin
+    LoginState.Expired -> loginExpired
+}
+
+@Composable
+private fun TunnelDialog(
+    item: TunnelItem,
+    isNew: Boolean,
+    strings: Strings,
+    onDismiss: () -> Unit,
+    onSave: (Tunnel) -> Unit,
+) {
+    val initial = item.tunnel
+    var name by remember { mutableStateOf(initial.name) }
+    var controlUrl by remember { mutableStateOf(initial.controlUrl) }
+    var deviceName by remember { mutableStateOf(initial.deviceName) }
+    var showError by remember { mutableStateOf(false) }
+    val plain = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isNew) strings.addTunnel else strings.editTunnel) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(strings.tunnelName) },
+                    singleLine = true,
+                    isError = showError && name.isBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = controlUrl,
+                    onValueChange = { controlUrl = it },
+                    label = { Text(strings.controlServer) },
+                    placeholder = { Text(strings.controlServerDefault) },
+                    singleLine = true,
+                    keyboardOptions = plain,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = deviceName,
+                    onValueChange = { deviceName = it },
+                    label = { Text(strings.deviceName) },
+                    singleLine = true,
+                    enabled = item.deviceNameEditable,
+                    supportingText = if (item.deviceNameEditable) null else ({ Text(strings.deviceNameLocked) }),
+                    keyboardOptions = plain,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isBlank() || deviceName.isBlank()) {
+                    showError = true
+                    return@TextButton
+                }
+                onSave(initial.copy(name = name.trim(), controlUrl = controlUrl.trim(), deviceName = deviceName.trim()))
+            }) { Text(strings.save) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
+    )
+}

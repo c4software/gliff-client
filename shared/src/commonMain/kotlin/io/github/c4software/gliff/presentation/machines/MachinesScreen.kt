@@ -44,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.presentation.settings.ResolutionPicker
 import io.github.c4software.gliff.presentation.settings.SettingsDialog
 import io.github.c4software.gliff.presentation.theme.Strings
+import io.github.c4software.gliff.presentation.tunnels.TunnelsRoute
 import io.github.c4software.gliff.presentation.theme.rememberStrings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -96,6 +98,7 @@ fun MachinesRoute(
     var cloning by remember { mutableStateOf<Machine?>(null) }
     var adding by remember { mutableStateOf(false) }
     var showKey by remember { mutableStateOf(false) }
+    var showTunnels by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(commands) {
         commands.collect {
             when (it) {
@@ -105,10 +108,17 @@ fun MachinesRoute(
         }
     }
 
+    if (showTunnels && state.tunnelsAvailable) {
+        // The Tailscale screen takes the list's place; back returns to it.
+        TunnelsRoute(onBack = { showTunnels = false }, strings = strings)
+        return
+    }
+
     MachinesContent(
         machines = state.machines,
         strings = strings,
         onOpen = onOpen,
+        onShowTunnels = if (state.tunnelsAvailable) ({ showTunnels = true }) else null,
         onAdd = { adding = true },
         onEdit = { editing = it },
         onDelete = viewModel::remove,
@@ -166,6 +176,8 @@ fun MachinesContent(
     onDelete: (Machine) -> Unit,
     onShowKey: () -> Unit,
     onShowOptions: () -> Unit = {},
+    /** Open the Tailscale screen; null where the platform has no Tunnels. */
+    onShowTunnels: (() -> Unit)? = null,
     onClone: (Machine) -> Unit = {},
     /** What each machine's screen last looked like, by machine id. */
     previews: Map<String, ImageBitmap> = emptyMap(),
@@ -177,6 +189,7 @@ fun MachinesContent(
             TopAppBar(
                 title = { Text(strings.appName) },
                 actions = {
+                    onShowTunnels?.let { TextButton(onClick = it) { Text(strings.tailscale) } }
                     TextButton(onClick = onShowOptions) { Text(strings.options) }
                     TextButton(onClick = onShowKey) { Text(strings.sshKey) }
                 },

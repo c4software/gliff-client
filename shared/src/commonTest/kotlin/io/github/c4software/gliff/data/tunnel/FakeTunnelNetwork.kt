@@ -1,0 +1,36 @@
+package io.github.c4software.gliff.data.tunnel
+
+import io.github.c4software.gliff.domain.tunnel.LoginState
+import io.github.c4software.gliff.domain.tunnel.Tunnel
+import io.github.c4software.gliff.domain.tunnel.TunnelNetwork
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+
+/** A [TunnelNetwork] with no tailnet: a test says which Tunnel is logged in. */
+class FakeTunnelNetwork(override val deviceModel: String = "Pixel 8") : TunnelNetwork {
+    private val states = MutableStateFlow<Map<String, LoginState>>(emptyMap())
+    override val loginStates: StateFlow<Map<String, LoginState>> get() = states
+
+    val started = mutableListOf<String>()
+    val stopped = mutableListOf<String>()
+    var loginUrl = "https://login.tailscale.com/a/abc"
+
+    fun report(tunnelId: String, state: LoginState) = states.update { it + (tunnelId to state) }
+
+    override suspend fun start(tunnel: Tunnel) {
+        started += tunnel.id
+    }
+
+    override suspend fun loginWithKey(tunnel: Tunnel, authKey: String) = report(tunnel.id, LoginState.LoggedIn)
+
+    override fun loginInBrowser(tunnel: Tunnel): Flow<String> = flowOf(loginUrl)
+
+    override suspend fun logout(tunnel: Tunnel) = report(tunnel.id, LoginState.NeedsLogin)
+
+    override suspend fun stop(tunnelId: String) {
+        stopped += tunnelId
+    }
+}

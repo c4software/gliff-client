@@ -2,6 +2,8 @@ package io.github.c4software.gliff.di
 
 import io.github.c4software.gliff.data.local.StoredMachineRepository
 import io.github.c4software.gliff.data.local.StoredSettingsRepository
+import io.github.c4software.gliff.data.local.StoredTunnelRepository
+import io.github.c4software.gliff.domain.tunnel.TunnelRepository
 import io.github.c4software.gliff.data.preview.NoPreviews
 import io.github.c4software.gliff.data.session.Sessions
 import io.github.c4software.gliff.domain.machine.MachineRepository
@@ -15,6 +17,7 @@ import org.koin.dsl.module
  */
 val dataModule = module {
     single<MachineRepository> { StoredMachineRepository(get()) }
+    single<TunnelRepository> { StoredTunnelRepository(get()) }
     single<SettingsRepository> { StoredSettingsRepository(get()) }
     single {
         Sessions(

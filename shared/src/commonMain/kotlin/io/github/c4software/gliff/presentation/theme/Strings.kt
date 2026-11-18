@@ -76,6 +76,19 @@ interface Strings {
     val keepAwakeExplain: String
     val desktopFullScreen: String
     val desktopFullScreenExplain: String
+    val tailscale: String
+    val tunnelsExplain: String
+    val noTunnels: String
+    val addTunnel: String
+    val editTunnel: String
+    val tunnelName: String
+    val controlServer: String
+    val controlServerDefault: String
+    val deviceName: String
+    val deviceNameLocked: String
+    val loginLoggedIn: String
+    val loginNeedsLogin: String
+    val loginExpired: String
 }
 
 object English : Strings {
@@ -153,6 +166,20 @@ object English : Strings {
     override val keepAwakeExplain = "The device does not go to sleep while a session is on screen."
     override val desktopFullScreen = "Full screen on a desktop"
     override val desktopFullScreenExplain = "A machine opened from a desktop window takes the whole display. Its header gives the window back."
+    override val tailscale = "Tailscale"
+    override val tunnelsExplain =
+        "A tunnel is a Tailscale login the app holds itself: the phone never joins a tailnet."
+    override val noTunnels = "No tunnel yet"
+    override val addTunnel = "Add tunnel"
+    override val editTunnel = "Edit tunnel"
+    override val tunnelName = "Name"
+    override val controlServer = "Control server"
+    override val controlServerDefault = "tailscale.com"
+    override val deviceName = "Device name"
+    override val deviceNameLocked = "Fixed since the first login."
+    override val loginLoggedIn = "Logged in"
+    override val loginNeedsLogin = "Needs login"
+    override val loginExpired = "Key expired"
     override val mirrorControl = "Control from the browser"
     override val mirrorControlExplain = "The page's mouse and keyboard drive the session. The address then gives control, not just a view."
     override val mirrorDark = "Dark screen while mirrored"
@@ -234,6 +261,20 @@ object French : Strings {
     override val keepAwakeExplain = "L'appareil ne se met pas en veille tant qu'une session est à l'écran."
     override val desktopFullScreen = "Plein écran sur un bureau"
     override val desktopFullScreenExplain = "Une machine ouverte depuis une fenêtre de bureau prend tout l'écran. Son en-tête la remet en fenêtre."
+    override val tailscale = "Tailscale"
+    override val tunnelsExplain =
+        "Un tunnel est une connexion Tailscale gérée par l'app : le téléphone ne rejoint aucun tailnet."
+    override val noTunnels = "Aucun tunnel"
+    override val addTunnel = "Ajouter un tunnel"
+    override val editTunnel = "Modifier le tunnel"
+    override val tunnelName = "Nom"
+    override val controlServer = "Serveur de contrôle"
+    override val controlServerDefault = "tailscale.com"
+    override val deviceName = "Nom de l'appareil"
+    override val deviceNameLocked = "Fixé depuis la première connexion."
+    override val loginLoggedIn = "Connecté"
+    override val loginNeedsLogin = "Connexion requise"
+    override val loginExpired = "Clé expirée"
     override val mirrorControl = "Contrôle depuis le navigateur"
     override val mirrorControlExplain = "La souris et le clavier de la page pilotent la session. L'adresse donne alors le contrôle, plus seulement la vue."
     override val mirrorDark = "Écran noir pendant le miroir"

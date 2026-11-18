@@ -2,6 +2,7 @@ package io.github.c4software.gliff.data.local
 
 import io.github.c4software.gliff.domain.machine.Machine
 import io.github.c4software.gliff.domain.settings.Settings
+import io.github.c4software.gliff.domain.tunnel.Tunnel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,6 +30,23 @@ class StoredRepositoriesTest {
         assertEquals(listOf(b), StoredMachineRepository(store).machines.value)
         assertEquals(b, repo.find(b.id))
         assertNull(repo.find(a.id))
+    }
+
+    @Test
+    fun theTunnelsSurviveASaveAndReload() {
+        val store = MemoryStore()
+        val repo = StoredTunnelRepository(store)
+        val work = Tunnel(id = "1", name = "Work", deviceName = "gliff-pixel")
+        val home = Tunnel(id = "2", name = "Home", controlUrl = "https://hs.example.org", deviceName = "gliff-pixel-2")
+        repo.save(work)
+        repo.save(home)
+        repo.save(work.copy(name = "Office"))
+        assertEquals(listOf(work.copy(name = "Office"), home), StoredTunnelRepository(store).tunnels.value)
+        repo.remove("1")
+        assertEquals(listOf(home), StoredTunnelRepository(store).tunnels.value)
+        assertEquals(home, repo.find("2"))
+        assertNull(repo.find("1"))
+        assertEquals(emptyList(), StoredMachineRepository(store).machines.value)
     }
 
     @Test

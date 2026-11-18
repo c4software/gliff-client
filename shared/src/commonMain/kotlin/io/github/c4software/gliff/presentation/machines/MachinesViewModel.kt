@@ -35,6 +35,8 @@ data class MachinesUiState(
     val previews: Map<String, ImageBitmap> = emptyMap(),
     /** The machines whose session is open. */
     val open: Set<String> = emptySet(),
+    /** The Tailscale screen is available on this platform. */
+    val tunnelsAvailable: Boolean = false,
 )
 
 class MachinesViewModel(
@@ -45,6 +47,8 @@ class MachinesViewModel(
     private val dispatchers: AppDispatchers,
     private val previews: Previews = NoPreviews,
     open: Flow<Set<String>> = flowOf(emptySet()),
+    /** The platform has Tunnels, so the list offers the Tailscale screen. */
+    private val tunnelsAvailable: Boolean = false,
 ) : ViewModel() {
     private val authorizedKey = MutableStateFlow<String?>(null)
 
@@ -59,11 +63,16 @@ class MachinesViewModel(
 
     val uiState: StateFlow<MachinesUiState> =
         combine(machines.machines, settings.settings, mirrorUrls, authorizedKey, sessions) { all, options, urls, key, (pictures, opened) ->
-            MachinesUiState(all, options, urls, key, pictures, opened)
+            MachinesUiState(all, options, urls, key, pictures, opened, tunnelsAvailable)
         }.stateIn(
             viewModelScope,
             UiStateSharing,
-            MachinesUiState(machines.machines.value, settings.settings.value, previews = previews.pictures.value),
+            MachinesUiState(
+                machines.machines.value,
+                settings.settings.value,
+                previews = previews.pictures.value,
+                tunnelsAvailable = tunnelsAvailable,
+            ),
         )
 
     fun save(machine: Machine) = machines.save(machine)
