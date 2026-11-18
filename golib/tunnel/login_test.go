@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 )
 
@@ -27,6 +28,12 @@ func TestLoginStateFromTheBackendStatus(t *testing.T) {
 		if got := loginStateOf(&c.st, c.had); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestTheLoginNamesAreTheBackendStateNames(t *testing.T) {
+	if LoginNeedsLogin != ipn.NeedsLogin.String() || StateRunning != ipn.Running.String() {
+		t.Fatal("the exported names drifted from tailscale's")
 	}
 }
 

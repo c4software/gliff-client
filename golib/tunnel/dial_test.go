@@ -37,7 +37,7 @@ func plainDial(ctx context.Context, network, addr string) (net.Conn, error) {
 
 func TestTheLoopbackPortCarriesTheTailnetConnection(t *testing.T) {
 	host, port := echoServer(t)
-	local, err := bridge(plainDial, host, port)
+	local, err := bridge(context.Background(), plainDial, host, port)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestTheLoopbackPortCarriesTheTailnetConnection(t *testing.T) {
 
 func TestAFailedDialReturnsTheErrorAndOpensNoPort(t *testing.T) {
 	boom := errors.New("peer unreachable")
-	port, err := bridge(func(context.Context, string, string) (net.Conn, error) { return nil, boom }, "pi", 22)
+	port, err := bridge(context.Background(), func(context.Context, string, string) (net.Conn, error) { return nil, boom }, "pi", 22)
 	if !errors.Is(err, boom) || port != 0 {
 		t.Fatalf("got %d, %v", port, err)
 	}
@@ -66,7 +66,7 @@ func TestAFailedDialReturnsTheErrorAndOpensNoPort(t *testing.T) {
 
 func TestOnlyOneConnectionIsAcceptedOnTheLoopbackPort(t *testing.T) {
 	host, port := echoServer(t)
-	local, err := bridge(plainDial, host, port)
+	local, err := bridge(context.Background(), plainDial, host, port)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestAnUnclaimedPortClosesTheTailnetConnection(t *testing.T) {
 		go func() { io.Copy(io.Discard, b); close(closed) }()
 		return a, nil
 	}
-	if _, err := bridge(dial, "pi", 22); err != nil {
+	if _, err := bridge(context.Background(), dial, "pi", 22); err != nil {
 		t.Fatal(err)
 	}
 	select {

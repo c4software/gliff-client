@@ -1,17 +1,28 @@
 package tunnel
 
 import (
+	"context"
 	"errors"
 	"net"
 	"time"
+
+	"tailscale.com/ipn"
 )
 
-// The messages of the errors Dial returns for causes the user can act on start
+// The messages of the errors a node returns for causes Kotlin can name start
 // with one of these tags: gomobile hands Kotlin the message and nothing else.
+// The text after a tag is for diagnosis, not for the user.
 const (
-	tagNeedsLogin      = "needs-login: "
-	tagNameNotFound    = "name-not-found: "
-	tagPeerUnreachable = "peer-unreachable: "
+	TagNeedsLogin      = "needs-login: "
+	TagNameNotFound    = "name-not-found: "
+	TagPeerUnreachable = "peer-unreachable: "
+	// Dial on a node that is not running. Only the owner of the node starts it.
+	TagNodeStopped = "node-stopped: "
+	// LoginWithKey without a key.
+	TagEmptyAuthKey = "empty-auth-key: "
+	// A login with a key that did not complete: the control server refused the
+	// key, or could not be reached in time.
+	TagLoginIncomplete = "login-incomplete: "
 )
 
 // tagged wraps err so that its message starts with tag and errors.Is still
@@ -29,9 +40,9 @@ func (e *tagged) Unwrap() error { return e.err }
 func classify(err error) error {
 	var dns *net.DNSError
 	if errors.As(err, &dns) {
-		return &tagged{tagNameNotFound, err}
+		return &tagged{TagNameNotFound, err}
 	}
-	return &tagged{tagPeerUnreachable, err}
+	return &tagged{TagPeerUnreachable, err}
 }
 
 // stateSettleStep is how often requireLogin reads the state while the node
@@ -41,18 +52,23 @@ const stateSettleStep = 100 * time.Millisecond
 // requireLogin fails with a needs-login error when the node is logged out.
 // A node that just started reports NoState until its control server has been
 // asked, so it waits up to settle for a better answer; if there is none, the
-// dial goes ahead and fails by itself if it must.
-func requireLogin(state func() string, settle time.Duration) error {
+// dial goes ahead and fails by itself if it must. It ends early, without an
+// error, when ctx ends: the dial that follows reports that.
+func requireLogin(ctx context.Context, state func() string, settle time.Duration) error {
 	deadline := time.Now().Add(settle)
 	for {
 		switch s := state(); s {
-		case "NeedsLogin":
-			return &tagged{tagNeedsLogin, errors.New("this device is logged out of the tailnet")}
-		case "NoState", "":
+		case ipn.NeedsLogin.String():
+			return &tagged{TagNeedsLogin, errors.New("this device is logged out of the tailnet")}
+		case ipn.NoState.String(), "":
 			if !time.Now().Before(deadline) {
 				return nil
 			}
-			time.Sleep(stateSettleStep)
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(stateSettleStep):
+			}
 		default:
 			return nil
 		}

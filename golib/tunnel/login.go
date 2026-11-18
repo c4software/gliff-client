@@ -13,7 +13,7 @@ import (
 // What LoginState reports.
 const (
 	LoginLoggedIn   = "LoggedIn"
-	LoginNeedsLogin = "NeedsLogin"
+	LoginNeedsLogin = "NeedsLogin" // equals ipn.NeedsLogin.String(), pinned by a test
 	LoginExpired    = "Expired"
 	// The node has not said yet: it is stopped or still connecting.
 	LoginUnknown = "Unknown"
@@ -34,14 +34,14 @@ type LoginEvents interface {
 // whose key ran out and a node that never logged in alike, as NeedsLogin.
 func loginStateOf(st *ipnstate.Status, everLoggedIn bool) string {
 	switch st.BackendState {
-	case "Running":
+	case ipn.Running.String():
 		if self := st.Self; self != nil && (self.Expired || (self.KeyExpiry != nil && self.KeyExpiry.Before(time.Now()))) {
 			return LoginExpired
 		}
 		return LoginLoggedIn
-	case "NeedsMachineAuth":
+	case ipn.NeedsMachineAuth.String():
 		return LoginLoggedIn
-	case "NeedsLogin":
+	case ipn.NeedsLogin.String():
 		if everLoggedIn {
 			return LoginExpired
 		}
@@ -55,18 +55,7 @@ func loginStateOf(st *ipnstate.Status, everLoggedIn bool) string {
 // still connecting. everLoggedIn is whether this node completed a login in the
 // past, which the node itself cannot tell from one that never did.
 func (n *Node) LoginState(everLoggedIn bool) string {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.srv == nil {
-		return LoginUnknown
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	lc, err := n.srv.LocalClient()
-	if err != nil {
-		return LoginUnknown
-	}
-	st, err := lc.StatusWithoutPeers(ctx)
+	st, err := n.status(false)
 	if err != nil {
 		return LoginUnknown
 	}
@@ -149,13 +138,14 @@ func (n *Node) CancelLogin() {
 // It starts the node when it is not running, and leaves it running.
 func (n *Node) Logout() error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	if err := n.startLocked(""); err != nil {
-		return err
-	}
-	lc, err := n.srv.LocalClient()
+	err := n.startLocked("")
+	n.mu.Unlock()
 	if err != nil {
 		return err
+	}
+	_, lc := n.client()
+	if lc == nil {
+		return errors.New("the node is not running")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
