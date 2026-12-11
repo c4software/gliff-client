@@ -119,6 +119,12 @@ How the layers depend on each other, and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+The build uses Gradle 9.5.0 (the wrapper), Android Gradle plugin 9.3.1, Kotlin
+2.4.21 and Compose Multiplatform 1.13.0 (all in `gradle/libs.versions.toml`),
+and JDK 21 (`mise.toml`). It compiles against Android SDK platform 37.1 and
+needs build tools 36.0.0, for an app that targets SDK 36:
+`sdkmanager "platforms;android-37.1" "build-tools;36.0.0"`.
+
 The Android build compiles the Tailscale node (`golib/`, Go) into the app with
 gomobile, so it needs Go and the Android NDK. `mise install` provides Go
 (pinned in `mise.toml`); the NDK comes from `sdkmanager "ndk;27.3.13750724"`.

@@ -1,4 +1,7 @@
 [tools]
+# The app compiles against platform 37.1 and the Android Gradle plugin needs
+# build tools 36.0.0, both installed by hand:
+#   sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
 android-sdk = "latest"
 java = "temurin-21"
 # Builds the Tailscale node of the Android app (golib/). gomobile and Tailscale

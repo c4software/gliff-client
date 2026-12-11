@@ -109,9 +109,10 @@ multiplatform `androidx.lifecycle`. The price is that a missing binding is a
 graph and every ViewModel, so that it fails in a test rather than on a
 device.
 
-Koin is held at **4.1.1**: 4.2 requires Kotlin 2.3 and Compose
-Multiplatform 1.10, and the lifecycle library is the one it is built against
-(2.9.3).
+Koin is at **4.2.2**, with Kotlin 2.4.21 and Compose Multiplatform 1.13.0.
+It asks for `androidx.lifecycle` 2.9.6; the build uses 2.11.0, the version
+Compose Multiplatform 1.13.0 lists, which Koin resolves against without
+trouble.
 
 Modules, all in `shared/src/*/kotlin/…/di/`:
 
