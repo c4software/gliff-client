@@ -40,8 +40,14 @@ jobs:
           go-version-file: golib/go.mod
           cache-dependency-path: golib/go.sum
 
-      - name: Install the NDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
+      # The NDK for gomobile, the platform the app compiles against and the
+      # build tools the Android Gradle plugin asks for (README "Building").
+      # The runner image carries all three today, so this changes nothing
+      # there: it keeps the build from depending on what the image ships.
+      - name: Install the NDK and the SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;27.3.13750724" "platforms;android-37.1" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
