@@ -16,7 +16,7 @@ plugins {
 // .aar file: its classes go on the compile classpath, its .so files into the
 // jniLibs of the build.
 val tunnelAar = layout.buildDirectory.file("tunnel/tunnel.aar")
-val tunnelUnpacked = layout.buildDirectory.dir("tunnel/unpacked")
+val tunnelClassesJar = layout.buildDirectory.file("tunnel/classes.jar")
 
 val buildTunnelLibrary = tasks.register<Exec>("buildTunnelLibrary") {
     description = "Builds the Tailscale node with gomobile (needs Go and the NDK, see mise.toml)."
@@ -27,20 +27,46 @@ val buildTunnelLibrary = tasks.register<Exec>("buildTunnelLibrary") {
     commandLine(script.absolutePath, tunnelAar.get().asFile.absolutePath)
 }
 
-val unpackTunnelLibrary = tasks.register<Sync>("unpackTunnelLibrary") {
-    from(zipTree(tunnelAar)) {
-        include("classes.jar", "jni/**")
+// Splits the AAR: classes.jar to a fixed place, the native libraries to the
+// folder AGP chooses for them (see addGeneratedSourceDirectory below).
+abstract class UnpackTunnelLibrary @Inject constructor(
+    private val files: FileSystemOperations,
+    private val archives: ArchiveOperations,
+) : DefaultTask() {
+    @get:InputFile
+    abstract val aar: RegularFileProperty
+
+    @get:OutputFile
+    abstract val classesJar: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val jniLibs: DirectoryProperty
+
+    @TaskAction
+    fun unpack() {
+        files.copy {
+            from(archives.zipTree(aar)) { include("classes.jar") }
+            into(classesJar.get().asFile.parentFile)
+        }
+        files.sync {
+            from(archives.zipTree(aar)) {
+                include("jni/**")
+                // jni/<abi>/libgojni.so becomes <abi>/libgojni.so.
+                eachFile { relativePath = RelativePath(true, *relativePath.segments.drop(1).toTypedArray()) }
+                includeEmptyDirs = false
+            }
+            into(jniLibs)
+        }
     }
-    into(tunnelUnpacked)
+}
+
+val unpackTunnelLibrary = tasks.register<UnpackTunnelLibrary>("unpackTunnelLibrary") {
+    aar = tunnelAar
+    classesJar = tunnelClassesJar
     dependsOn(buildTunnelLibrary)
 }
 
-// AGP does not see that the jniLibs folder is made by a task.
-tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
-    dependsOn(unpackTunnelLibrary)
-}
-
-val tunnelClasses =files(tunnelUnpacked.map { it.file("classes.jar") }).builtBy(unpackTunnelLibrary)
+val tunnelClasses = files(tunnelClassesJar).builtBy(unpackTunnelLibrary)
 
 kotlin {
     android {
@@ -101,9 +127,10 @@ kotlin {
     }
 }
 
-// Packaging option 1: the native files go through the variant API.
+// The native files go into every variant through the variant API; AGP orders
+// the unpack task before the merge of the jniLibs folders.
 androidComponents {
     onVariants { variant ->
-        variant.sources.jniLibs?.addStaticSourceDirectory(tunnelUnpacked.map { it.dir("jni") }.get().asFile.absolutePath)
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(unpackTunnelLibrary, UnpackTunnelLibrary::jniLibs)
     }
 }
