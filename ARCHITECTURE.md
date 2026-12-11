@@ -111,8 +111,9 @@ device.
 
 Koin is at **4.2.2**, with Kotlin 2.4.21 and Compose Multiplatform 1.13.0.
 It asks for `androidx.lifecycle` 2.9.6; the build uses 2.11.0, the version
-Compose Multiplatform 1.13.0 lists, which Koin resolves against without
-trouble.
+Compose Multiplatform 1.13.0 lists, and Gradle resolves Koin to that
+version. `AppTest.theGraphMakesEveryViewModel`, above, runs Koin's ViewModel
+support against it.
 
 Modules, all in `shared/src/*/kotlin/…/di/`:
 

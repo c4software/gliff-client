@@ -27,16 +27,17 @@ jobs:
   framework:
     name: Link Shared.xcframework
     # Pinned, not macos-latest: Kotlin 2.4.21 links with Xcode 26.4 (the
-    # Kotlin Multiplatform compatibility guide), and the image that macos-latest
-    # moves to next will carry Xcode 27 only. Move both together.
+    # Kotlin Multiplatform compatibility guide), and macos-latest may move to
+    # an image without that Xcode. When the Kotlin version changes, update the
+    # runner image here and the Xcode selected below together.
     runs-on: macos-26
     timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v7
 
-      # The image's default is a newer Xcode (26.6 at the time of writing),
-      # which Kotlin 2.4.21 does not list. The 26.4 path is a link to the 26.4.x
+      # The image's default is a newer Xcode, which Kotlin 2.4.21 does not
+      # list. The 26.4 path is a link to the 26.4.x
       # the image carries. Printed, so the log shows which one linked.
       - name: Select Xcode 26.4
         run: |

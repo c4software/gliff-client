@@ -6,7 +6,7 @@
 #   mise exec -- scripts/build-tunnel.sh build/tunnel.aar [android/arm64]
 #
 # Needs Go and the NDK pinned in mise.toml (the NDK is installed with
-# sdkmanager, see README "Building"). The versions of gomobile and Tailscale
+# sdkmanager, see README "Build: Android"). The versions of gomobile and Tailscale
 # are pinned in golib/go.mod and golib/go.sum.
 set -euo pipefail
 

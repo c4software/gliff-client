@@ -63,9 +63,9 @@ jobs:
           cache-dependency-path: golib/go.sum
 
       # The NDK for gomobile, the platform the app compiles against and the
-      # build tools the Android Gradle plugin asks for (README "Building").
-      # The runner image carries all three today, so this changes nothing
-      # there: it keeps the build from depending on what the image ships.
+      # build tools the Android Gradle plugin asks for (README "Build: Android").
+      # Installing them keeps the build from depending on what the runner
+      # image ships.
       - name: Install the NDK and the SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
