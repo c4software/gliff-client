@@ -175,14 +175,14 @@ data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float
     }
 
     /**
-     * A magnified picture moved so that the point at `px, py` of it (each a
-     * fraction, where the pointer is) sits in the middle of what shows of
-     * the area, as far as the picture's edges allow. One that is not
-     * magnified stays where it is.
+     * The picture moved so that the point at `px, py` of it (each a fraction,
+     * where the pointer is) sits in the middle of what shows of the area, as
+     * far as the picture's edges allow. One that is not magnified only has
+     * room to move under the on-screen keyboard.
      */
     fun following(fitted: Box, width: Int, height: Int, px: Float, py: Float, covered: Int = 0): Magnifier {
-        if (zoom <= 1f || fitted.width <= 0 || fitted.height <= 0) return this
-        val z = zoom.coerceAtMost(MAX_ZOOM)
+        if (fitted.width <= 0 || fitted.height <= 0) return this
+        val z = zoom.coerceIn(1f, MAX_ZOOM)
         val w = fitted.width * z
         val h = fitted.height * z
         return Magnifier(
@@ -194,8 +194,8 @@ data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float
 
     /**
      * Keep the picture over the area: no pan past its edges, none at all when
-     * it fits. Magnified, it may also come up from under the keyboard, until
-     * its last line is right above it.
+     * it fits. It may also come up from under the keyboard, magnified or not,
+     * until its last line is right above it.
      */
     private fun hold(fitted: Box, width: Int, height: Int, covered: Int = 0): Magnifier {
         val z = zoom.coerceIn(1f, MAX_ZOOM)
@@ -203,7 +203,7 @@ data class Magnifier(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float
         val slackY = maxOf(fitted.height * z - height, 0f) / 2
         // How far under the edge of what shows the picture's last line is, centred.
         val under = fitted.y + fitted.height * (1 + z) / 2 - (height - covered)
-        val up = if (z > 1f && covered > 0) maxOf(slackY, under) else slackY
+        val up = if (covered > 0) maxOf(slackY, under) else slackY
         return Magnifier(
             z,
             if (slackX > 0) panX.coerceIn(-slackX, slackX) else 0f,

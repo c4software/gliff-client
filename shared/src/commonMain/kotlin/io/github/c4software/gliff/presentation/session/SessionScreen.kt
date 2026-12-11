@@ -260,16 +260,17 @@ fun SessionContent(
     val covered = rememberUpdatedState(if (live && typing) keyboardHeight else 0)
     val picture = fitted?.let { magnifier.place(it, area.width, area.height, covered.value) }
     val placed = rememberUpdatedState(fitted to area)
-    // On a trackpad a magnified picture follows the pointer, which stays in
-    // the middle of what shows, as far as the picture's edges allow.
+    // A picture that is magnified or under the keyboard moves to keep the
+    // pointer in the middle of what shows, as far as the picture's edges allow.
     val follow = {
         val (box, size) = placed.value
-        if (!direct && box != null) {
+        if (box != null) {
             magnifier = magnifier.following(box, size.width, size.height, pointer.x, pointer.y, covered.value)
         }
     }
-    // The keyboard came up or went: the pointer is not left under it.
-    LaunchedEffect(covered.value) { follow() }
+    // The keyboard came up or went: the pointer is not left under it. With
+    // direct touch, the keyboard going leaves the picture to the fingers.
+    LaunchedEffect(covered.value) { if (!direct || covered.value > 0) follow() }
     val magnifiedNow = rememberUpdatedState(onMagnified)
     LaunchedEffect(magnifier.zoom) {
         delay(MAGNIFIED_SETTLE_MS)
@@ -377,7 +378,8 @@ fun SessionContent(
                                     // A finger moved the pointer; two of them moving the picture leave it where they put it.
                                     val travelled = fingers && now != pointer
                                     pointer = now
-                                    if (travelled) follow()
+                                    // With direct touch the picture stays still under the finger.
+                                    if (travelled && !direct) follow()
                                 }
                             }
                         }

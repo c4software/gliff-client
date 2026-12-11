@@ -110,8 +110,25 @@ class GeometryTest {
         // The keyboard gone, the picture is back over the whole area.
         val back = twice.following(fitted, 1000, 700, 0.5f, 1f, covered = 300).place(fitted, 1000, 700)
         assertEquals(700, back.y + back.height)
-        // Not magnified, nothing moves.
-        assertEquals(Magnifier(), Magnifier().following(fitted, 1000, 700, 0.9f, 0.9f, covered = 300))
+        // Not magnified and no keyboard, nothing moves.
+        assertEquals(Magnifier(), Magnifier().following(fitted, 1000, 700, 0.9f, 0.9f))
+    }
+
+    @Test
+    fun aFittedPictureComesUpFromUnderTheKeyboard() {
+        val fitted = Box(0, 0, 1000, 700)
+        val low = Magnifier().following(fitted, 1000, 700, 0.9f, 0.7f, covered = 300)
+        // The pointer, under the keyboard otherwise, comes to the middle of what shows; only the height moves.
+        assertEquals(Box(0, -290, 1000, 700), low.place(fitted, 1000, 700, 300))
+        // The last line stops right above the keyboard, the first at the top.
+        assertEquals(-300, Magnifier().following(fitted, 1000, 700, 0.5f, 1f, covered = 300).place(fitted, 1000, 700, 300).y)
+        assertEquals(0, Magnifier().following(fitted, 1000, 700, 0.5f, 0.1f, covered = 300).place(fitted, 1000, 700, 300).y)
+        // The keyboard gone, the picture is back where it was.
+        assertEquals(fitted, low.place(fitted, 1000, 700))
+        // One that ends above the keyboard has nothing to show by moving.
+        val short = Box(0, 100, 1000, 250)
+        assertEquals(short, Magnifier().following(short, 1000, 700, 0.5f, 1f, covered = 300).place(short, 1000, 700, 300))
+        // Until the pointer is followed, the picture stays as it is under the keyboard.
         assertEquals(fitted, Magnifier().place(fitted, 1000, 700, 300))
     }
 

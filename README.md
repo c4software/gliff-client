@@ -45,7 +45,8 @@ What the client does:
 - **Pointer**: touch as direct touch or as a trackpad, pinch to zoom and
   two-finger pan on the client side (as a trackpad, a zoomed picture follows
   the pointer), physical mouse.
-- **Keyboard**: on-screen keyboard with a row of extra keys, and physical
+- **Keyboard**: on-screen keyboard with a row of extra keys, which comes over
+  the picture and moves it up to keep the pointer in sight, and physical
   keyboards. Typing uses the remote's own keyboard layout, read over ssh with
   `hyprctl` and `xkbcli`.
 - **Clipboard**: text shared both ways.
