@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
 // The Tailscale node: Go code (golib/tunnel) bound with gomobile into an AAR
@@ -43,7 +43,12 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
 val tunnelClasses =files(tunnelUnpacked.map { it.file("classes.jar") }).builtBy(unpackTunnelLibrary)
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "io.github.c4software.gliff.shared"
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
+        minSdk = 29
         compilerOptions {
             jvmTarget = JvmTarget.JVM_17
         }
@@ -59,7 +64,7 @@ kotlin {
     // it needs a Mac: under Linux these targets only compile, and the
     // ios-framework workflow builds the XCFramework on a macOS runner.
     val xcframework = XCFramework("Shared")
-    listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach { target ->
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -70,10 +75,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":transport"))
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
             implementation(libs.serialization.json)
             implementation(libs.lifecycle.viewmodel.compose)
             api(libs.koin.core)
@@ -90,25 +95,15 @@ kotlin {
         }
         val desktopTest by getting {
             dependencies {
-                implementation(compose.desktop.currentOs)
                 implementation(libs.koin.test)
             }
         }
     }
 }
 
-android {
-    namespace = "io.github.c4software.gliff.shared"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 29
-    }
-
-    sourceSets.getByName("main").jniLibs.srcDir(files(tunnelUnpacked.map { it.dir("jni") }).builtBy(unpackTunnelLibrary))
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+// Packaging option 1: the native files go through the variant API.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addStaticSourceDirectory(tunnelUnpacked.map { it.dir("jni") }.get().asFile.absolutePath)
     }
 }
